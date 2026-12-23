@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject private var state: TvBrowserState
+    @EnvironmentObject private var externalDisplay: ExternalDisplayManager
 
     var body: some View {
         ZStack {
@@ -10,8 +11,15 @@ struct ContentView: View {
 
             BridgeWebView()
                 .ignoresSafeArea()
+                .opacity(externalDisplay.isExternalConnected ? 0 : 1)
 
-            if state.mainIsLoading && state.mainLoadError == nil {
+            if externalDisplay.isExternalConnected {
+                AirPlayRemoteOverlay()
+                    .transition(.opacity)
+                    .zIndex(30)
+            }
+
+            if !externalDisplay.isExternalConnected && state.mainIsLoading && state.mainLoadError == nil {
                 VStack(spacing: 16) {
                     ProgressView()
                         .tint(.white)
@@ -34,7 +42,7 @@ struct ContentView: View {
                 offlineBanner(message: loadError)
             }
 
-            if state.isOverlayOpen {
+            if !externalDisplay.isExternalConnected && state.isOverlayOpen {
                 TvOverlayContainer()
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .zIndex(20)
@@ -189,6 +197,23 @@ private struct TvOverlayContainer: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
+            if let promptNet = state.promptSaveNetwork {
+                Button {
+                    state.showSettings = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "key.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text("Save \(promptNet.uppercased())")
+                            .font(.caption2.weight(.semibold))
+                    }
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color.white, in: Capsule())
+                }
+            }
+
             Menu {
                 Button {
                     state.toggleDesktopUAForCurrentHost()
@@ -252,6 +277,124 @@ private struct TvOverlayContainer: View {
     }
 }
 
+private struct AirPlayRemoteOverlay: View {
+    @EnvironmentObject private var state: TvBrowserState
+
+    var body: some View {
+        VStack(spacing: 28) {
+            Spacer()
+
+            VStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 24)
+                        .fill(Color.white.opacity(0.08))
+                        .frame(width: 84, height: 84)
+                    Image(systemName: "airplayvideo")
+                        .font(.system(size: 36, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+                Text("Playing on TV")
+                    .font(.title2.bold())
+                    .foregroundStyle(.white)
+                Text("16:9 Horizontal · iPhone stays upright")
+                    .font(.footnote)
+                    .foregroundStyle(.white.opacity(0.62))
+            }
+
+            Text(state.isOverlayOpen ? state.overlayTitle : "Kino Home")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white.opacity(0.9))
+                .lineLimit(1)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(Color.white.opacity(0.09), in: Capsule())
+
+            HStack(spacing: 16) {
+                Button {
+                    if state.isOverlayOpen {
+                        state.overlayBackNonce += 1
+                    }
+                } label: {
+                    Image(systemName: "chevron.backward")
+                        .font(.system(size: 18, weight: .semibold))
+                        .frame(width: 56, height: 56)
+                        .background(Color.white.opacity(0.1), in: Circle())
+                }
+                .disabled(!state.isOverlayOpen || !state.overlayCanGoBack)
+                .opacity(state.isOverlayOpen && state.overlayCanGoBack ? 1 : 0.35)
+
+                Button {
+                    if state.isOverlayOpen {
+                        state.overlayReloadNonce += 1
+                    } else {
+                        state.mainReloadNonce += 1
+                    }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 18, weight: .semibold))
+                        .frame(width: 56, height: 56)
+                        .background(Color.white.opacity(0.1), in: Circle())
+                }
+
+                Button {
+                    if state.isOverlayOpen {
+                        state.overlayMuteToggleNonce += 1
+                        state.isMuted.toggle()
+                    }
+                } label: {
+                    Image(systemName: state.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                        .font(.system(size: 18, weight: .semibold))
+                        .frame(width: 56, height: 56)
+                        .background(Color.white.opacity(0.1), in: Circle())
+                }
+                .disabled(!state.isOverlayOpen)
+                .opacity(state.isOverlayOpen ? 1 : 0.35)
+
+                Button {
+                    if state.isOverlayOpen {
+                        state.overlayForwardNonce += 1
+                    }
+                } label: {
+                    Image(systemName: "chevron.forward")
+                        .font(.system(size: 18, weight: .semibold))
+                        .frame(width: 56, height: 56)
+                        .background(Color.white.opacity(0.1), in: Circle())
+                }
+                .disabled(!state.isOverlayOpen || !state.overlayCanGoForward)
+                .opacity(state.isOverlayOpen && state.overlayCanGoForward ? 1 : 0.35)
+            }
+            .foregroundStyle(.white)
+
+            if state.isOverlayOpen {
+                Button {
+                    state.closeOverlay()
+                } label: {
+                    Label("Back to Kino on TV", systemImage: "tv")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 22)
+                        .padding(.vertical, 12)
+                        .background(Color.white, in: Capsule())
+                }
+            }
+
+            Spacer()
+
+            Button {
+                state.showSettings = true
+            } label: {
+                Label("Logins & Server URL", systemImage: "gearshape")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.7))
+            }
+            .padding(.bottom, 20)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(red: 5 / 255, green: 6 / 255, blue: 9 / 255).ignoresSafeArea())
+    }
+}
+
 private struct ServerSettingsSheet: View {
     @EnvironmentObject private var state: TvBrowserState
     @Environment(\.dismiss) private var dismiss
@@ -312,7 +455,7 @@ private struct ServerSettingsSheet: View {
                             }
                             Button(saved != nil ? "Edit" : "Add") {
                                 editingNetwork = net.id
-                                draftEmail = saved?.email ?? ""
+                                draftEmail = saved?.email ?? state.connectedEmail ?? ""
                                 draftPassword = ""
                                 saveError = nil
                             }
@@ -392,6 +535,10 @@ private struct ServerSettingsSheet: View {
             }
             .onAppear {
                 draftURL = state.serverURLString
+                if let promptNet = state.promptSaveNetwork {
+                    editingNetwork = promptNet
+                    draftEmail = KeychainVault.load(network: promptNet)?.email ?? state.connectedEmail ?? ""
+                }
             }
         }
     }

@@ -4,6 +4,7 @@ import {
   signInWithPopup,
   type User,
 } from 'firebase/auth';
+import { getKinoDesktop } from '@/src/lib/desktop';
 import { auth, googleProvider } from '@/src/lib/firebase';
 
 const GMAIL_API_BASE = 'https://gmail.googleapis.com/gmail/v1/users/me';
@@ -32,12 +33,21 @@ export interface GmailCodeMessage {
   confirmLinks: Array<{ label: string; url: string; host: string }>;
 }
 
+function syncConnectedEmailToNative(email: string | null): void {
+  try {
+    void getKinoDesktop()?.setConnectedEmail?.(email);
+  } catch {
+    // Ignore native bridge sync errors
+  }
+}
+
 export function initGmailAuth(
   onAuthSuccess?: (user: User, token: string) => void,
   onAuthFailure?: () => void,
 ): () => void {
   return onAuthStateChanged(auth, (user: User | null) => {
     if (user) {
+      syncConnectedEmailToNative(user.email ?? null);
       if (cachedAccessToken) {
         onAuthSuccess?.(user, cachedAccessToken);
       } else if (!isSigningIn) {
@@ -46,6 +56,7 @@ export function initGmailAuth(
       }
     } else {
       cachedAccessToken = null;
+      syncConnectedEmailToNative(null);
       onAuthFailure?.();
     }
   });
@@ -60,6 +71,7 @@ export async function connectGmail(): Promise<{ user: User; accessToken: string 
       throw new Error('Could not obtain a Gmail access token. Please try again.');
     }
     cachedAccessToken = credential.accessToken;
+    syncConnectedEmailToNative(result.user.email ?? null);
     return { user: result.user, accessToken: cachedAccessToken };
   } finally {
     isSigningIn = false;
@@ -76,6 +88,7 @@ export function clearGmailToken(): void {
 
 export async function disconnectGmail(): Promise<void> {
   cachedAccessToken = null;
+  syncConnectedEmailToNative(null);
   await auth.signOut();
 }
 

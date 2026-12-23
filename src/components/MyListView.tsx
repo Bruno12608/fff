@@ -103,7 +103,7 @@ export function MyListView({
   );
 
   return (
-    <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-28 pb-20 space-y-14">
+    <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-[calc(var(--kino-topbar-h,64px)+1.5rem)] pb-20 space-y-14">
       {/* Header */}
       <SectionReveal immediate>
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/[0.08] pb-6">

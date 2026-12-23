@@ -1,8 +1,8 @@
 import SwiftUI
 import WebKit
 
-/// Second, completely top-level WKWebView presented over Kino for VTM GO, VRT MAX,
-/// Play, and other sites that block iframes via X-Frame-Options / CSP frame-ancestors.
+/// Second, completely top-level WKWebView presented over Kino (or horizontally on an
+/// AirPlay TV display) for VTM GO, VRT MAX, Play, and other sites that block iframes.
 struct TvOverlayWebView: UIViewRepresentable {
     @EnvironmentObject private var state: TvBrowserState
 
@@ -10,7 +10,10 @@ struct TvOverlayWebView: UIViewRepresentable {
         Coordinator(state: state)
     }
 
-    func makeUIView(context: Context) -> WKWebView {
+    func makeUIView(context: Context) -> WebViewHostContainer {
+        let host = WebViewHostContainer()
+        host.backgroundColor = UIColor(red: 5 / 255, green: 6 / 255, blue: 9 / 255, alpha: 1)
+
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
         config.allowsInlineMediaPlayback = true
@@ -30,16 +33,22 @@ struct TvOverlayWebView: UIViewRepresentable {
             ? TvBrowserState.desktopUserAgent
             : TvBrowserState.mobileUserAgent
 
+        context.coordinator.webView = webView
         context.coordinator.observe(webView)
+        context.coordinator.startAutoLoginScanner()
+        ExternalDisplayManager.shared.registerOverlayWebView(webView, in: host)
+
         if let url = state.overlayURL {
             context.coordinator.lastURL = url
             context.coordinator.lastDesktopUA = state.useDesktopUAForCurrentHost
             webView.load(URLRequest(url: url))
         }
-        return webView
+        return host
     }
 
-    func updateUIView(_ webView: WKWebView, context: Context) {
+    func updateUIView(_ host: WebViewHostContainer, context: Context) {
+        guard let webView = context.coordinator.webView else { return }
+
         let desiredDesktopUA = state.useDesktopUAForCurrentHost
         if context.coordinator.lastDesktopUA != desiredDesktopUA {
             context.coordinator.lastDesktopUA = desiredDesktopUA
@@ -84,8 +93,18 @@ struct TvOverlayWebView: UIViewRepresentable {
         }
     }
 
+    static func dismantleUIView(_ uiView: WebViewHostContainer, coordinator: Coordinator) {
+        coordinator.stopAutoLoginScanner()
+        if let webView = coordinator.webView {
+            Task { @MainActor in
+                ExternalDisplayManager.shared.unregisterOverlayWebView(webView)
+            }
+        }
+    }
+
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         let state: TvBrowserState
+        weak var webView: WKWebView?
         var lastURL: URL?
         var lastDesktopUA: Bool = false
         var lastReloadNonce: Int = 0
@@ -95,9 +114,31 @@ struct TvOverlayWebView: UIViewRepresentable {
         var didRunAutoAction: Bool = false
 
         private var observations: [NSKeyValueObservation] = []
+        private var scanTimer: Timer?
 
         init(state: TvBrowserState) {
             self.state = state
+        }
+
+        deinit {
+            scanTimer?.invalidate()
+        }
+
+        func startAutoLoginScanner() {
+            scanTimer?.invalidate()
+            // Continuously catch SPA login prompts, modals, cookie walls & multi-step redirects.
+            scanTimer = Timer.scheduledTimer(withTimeInterval: 1.2, repeats: true) { [weak self] _ in
+                guard let self, let webView = self.webView, let activeURL = webView.url else { return }
+                Task { @MainActor in
+                    guard self.state.isOverlayOpen, self.state.autoFillEnabled else { return }
+                    self.runAutoLoginCheck(in: webView, url: activeURL)
+                }
+            }
+        }
+
+        func stopAutoLoginScanner() {
+            scanTimer?.invalidate()
+            scanTimer = nil
         }
 
         func observe(_ webView: WKWebView) {
@@ -134,7 +175,7 @@ struct TvOverlayWebView: UIViewRepresentable {
                 webView.observe(\.url, options: [.new]) { [weak self, weak webView] _, _ in
                     guard let self, let webView, let currentURL = webView.url else { return }
                     Task { @MainActor in
-                        self.scheduleAutoFillChecks(in: webView, url: currentURL)
+                        self.runAutoLoginCheck(in: webView, url: currentURL)
                     }
                 },
             ]
@@ -158,8 +199,7 @@ struct TvOverlayWebView: UIViewRepresentable {
                 state.overlayError = nil
 
                 if let currentURL = webView.url {
-                    dismissCookieBanners(in: webView)
-                    scheduleAutoFillChecks(in: webView, url: currentURL)
+                    runAutoLoginCheck(in: webView, url: currentURL)
                 }
 
                 guard !didRunAutoAction else { return }
@@ -178,72 +218,27 @@ struct TvOverlayWebView: UIViewRepresentable {
             }
         }
 
-        private func dismissCookieBanners(in webView: WKWebView) {
-            let js = """
-            (function() {
-              var tries = 0;
-              var timer = setInterval(function() {
-                tries++;
-                var direct = document.querySelector('#onetrust-accept-btn-handler, #didomi-notice-agree-button, button[data-testid*="accept" i]');
-                if (direct) {
-                  direct.click();
-                  clearInterval(timer);
-                  return;
-                }
-                var btns = Array.from(document.querySelectorAll('button, [role="button"], a'));
-                var hit = btns.find(function(b) {
-                  var r = b.getBoundingClientRect();
-                  if (r.width < 30 || r.height < 16) return false;
-                  var t = (b.innerText || b.textContent || '').replace(/\\s+/g, ' ').trim();
-                  return /^(alles accepteren|accepteren|akkoord|ga akkoord|accept all|allow all|agree)$/i.test(t);
-                });
-                if (hit) {
-                  hit.click();
-                  clearInterval(timer);
-                } else if (tries > 8) {
-                  clearInterval(timer);
-                }
-              }, 500);
-            })();
-            """
-            webView.evaluateJavaScript(js, completionHandler: nil)
-        }
-
         @MainActor
-        private func scheduleAutoFillChecks(in webView: WKWebView, url: URL) {
+        private func runAutoLoginCheck(in webView: WKWebView, url: URL) {
             guard state.autoFillEnabled,
-                  let network = state.matchBroadcaster(for: url),
-                  KeychainVault.load(network: network) != nil else {
-                return
-            }
-            let delays: [Double] = [0.2, 0.9, 1.8, 3.0, 4.5]
-            for delay in delays {
-                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak webView] in
-                    guard let self, let webView, let activeURL = webView.url else { return }
-                    Task { @MainActor in
-                        self.tryAutoFill(in: webView, url: activeURL)
-                    }
+                  let network = state.matchBroadcaster(for: url) else {
+                if state.promptSaveNetwork != nil {
+                    state.promptSaveNetwork = nil
                 }
-            }
-        }
-
-        @MainActor
-        private func tryAutoFill(in webView: WKWebView, url: URL) {
-            guard state.autoFillEnabled,
-                  let network = state.matchBroadcaster(for: url),
-                  let cred = KeychainVault.load(network: network) else {
                 return
             }
 
-            let allowEmail = state.canAttemptAutoFill(network: network, step: "email")
-            let allowPassword = state.canAttemptAutoFill(network: network, step: "password")
-            let allowLoginClick = state.canAttemptAutoFill(network: network, step: "open-login", cooldown: 12)
+            let saved = KeychainVault.load(network: network)
+            let preferredEmail = saved?.email ?? state.connectedEmail ?? ""
+            let savedPassword = saved?.password ?? ""
+            let hasPassword = !savedPassword.isEmpty
             let isAuthPage = state.isLoginOrAuthURL(url)
-            guard allowEmail || allowPassword || allowLoginClick else { return }
+            let hasConnectedGmail = !(state.connectedEmail ?? "").isEmpty
 
             guard let payloadData = try? JSONSerialization.data(withJSONObject: [
-                "email": cred.email,
-                "password": cred.password,
+                "email": preferredEmail,
+                "password": savedPassword,
+                "connectedEmail": state.connectedEmail ?? "",
             ]),
             let payloadJSON = String(data: payloadData, encoding: .utf8) else {
                 return
@@ -251,82 +246,182 @@ struct TvOverlayWebView: UIViewRepresentable {
 
             let script = """
             (function() {
-              var CREDS = \(payloadJSON);
-              var ALLOW_EMAIL = \(allowEmail ? "true" : "false");
-              var ALLOW_PW = \(allowPassword ? "true" : "false");
-              var ALLOW_LOGIN_CLICK = \(allowLoginClick ? "true" : "false");
+              var DATA = \(payloadJSON);
+              var HAS_PASSWORD = \(hasPassword ? "true" : "false");
+              var HAS_GMAIL = \(hasConnectedGmail ? "true" : "false");
               var IS_AUTH_PAGE = \(isAuthPage ? "true" : "false");
+
+              // Recursively collect elements across document and open Shadow DOMs.
+              function queryAllDeep(selector, root, out) {
+                out = out || [];
+                root = root || document;
+                try {
+                  root.querySelectorAll(selector).forEach(function(el) { out.push(el); });
+                  root.querySelectorAll('*').forEach(function(el) {
+                    if (el.shadowRoot) queryAllDeep(selector, el.shadowRoot, out);
+                  });
+                } catch (e) {}
+                return out;
+              }
 
               function isVis(el) {
                 if (!el || el.disabled || el.readOnly) return false;
                 var r = el.getBoundingClientRect();
+                if (r.width < 24 || r.height < 16) return false;
                 var s = window.getComputedStyle(el);
-                return r.width > 40 && r.height > 16 && s.visibility !== 'hidden' && s.display !== 'none';
+                return s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity || 1) > 0.05;
               }
 
               function setNativeVal(input, value) {
-                var proto = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');
-                if (proto && typeof proto.set === 'function') {
-                  proto.set.call(input, value);
-                } else {
-                  input.value = value;
-                }
-                input.dispatchEvent(new Event('input', { bubbles: true }));
-                input.dispatchEvent(new Event('change', { bubbles: true }));
-                input.dispatchEvent(new Event('blur', { bubbles: true }));
+                try {
+                  input.focus();
+                  var proto = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');
+                  if (proto && typeof proto.set === 'function') {
+                    proto.set.call(input, value);
+                  } else {
+                    input.value = value;
+                  }
+                  input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+                  input.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+                  input.dispatchEvent(new Event('blur', { bubbles: true, composed: true }));
+                } catch (e) {}
               }
 
-              function clickSubmit(formOrDoc) {
-                var root = formOrDoc || document;
-                var btn = root.querySelector('button[type="submit"], input[type="submit"]') ||
-                  Array.from(root.querySelectorAll('button')).find(function(b) {
-                    return /^(log ?in|sign ?in|inloggen|aanmelden|volgende|verder|continue|next|ga verder)$/i.test(
-                      (b.textContent || '').replace(/\\s+/g, ' ').trim()
-                    );
+              function btnText(el) {
+                return (el.innerText || el.textContent || el.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim();
+              }
+
+              function clickSubmit(scope) {
+                var buttons = queryAllDeep('button[type="submit"], input[type="submit"]', scope || document);
+                var submit = buttons.find(isVis);
+                if (!submit) {
+                  submit = queryAllDeep('button', scope || document).find(function(b) {
+                    if (!isVis(b)) return false;
+                    return /^(log ?in|sign ?in|inloggen|aanmelden|volgende|verder|continue|next|ga verder|versturen)$/i.test(btnText(b));
                   });
-                if (btn && isVis(btn) && !btn.disabled) {
-                  btn.click();
+                }
+                if (submit && isVis(submit)) {
+                  submit.click();
                   return true;
                 }
                 return false;
               }
 
-              if (document.querySelector('iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="turnstile"]')) {
+              // 1. Always dismiss cookie banners (OneTrust, Didomi, DPG Privacy) first.
+              var directCookie = queryAllDeep('#onetrust-accept-btn-handler, #didomi-notice-agree-button, button[data-testid*="accept" i]').find(isVis);
+              if (directCookie && !directCookie.dataset.kinoClicked) {
+                directCookie.dataset.kinoClicked = '1';
+                directCookie.click();
+                return 'cookie';
+              }
+              var cookieBtn = queryAllDeep('button, [role="button"], a').find(function(b) {
+                if (!isVis(b) || b.dataset.kinoClicked) return false;
+                return /^(alles accepteren|accepteren|akkoord|ga akkoord|accept all|allow all|agree)$/i.test(btnText(b));
+              });
+              if (cookieBtn) {
+                cookieBtn.dataset.kinoClicked = '1';
+                cookieBtn.click();
+                return 'cookie';
+              }
+
+              // Skip automation if a captcha challenge is present.
+              if (queryAllDeep('iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="turnstile"]').length > 0) {
                 return 'captcha';
               }
 
-              var pwInput = Array.from(document.querySelectorAll('input[type="password"]')).find(isVis);
-              var emailInput = Array.from(document.querySelectorAll(
+              // 2. Locate login inputs across document + Shadow DOMs.
+              var pwInput = queryAllDeep('input[type="password"]').find(isVis);
+              var emailInput = queryAllDeep(
                 'input[type="email"], input[name*="mail" i], input[name*="user" i], input[name*="login" i], input[id*="mail" i], input[id*="user" i], input[autocomplete*="email" i], input[autocomplete*="username" i], input[placeholder*="e-mail" i], input[placeholder*="email" i]'
-              )).find(isVis);
+              ).find(isVis);
 
-              if (emailInput && pwInput && ALLOW_PW) {
-                if (!emailInput.value) setNativeVal(emailInput, CREDS.email);
-                setNativeVal(pwInput, CREDS.password);
-                setTimeout(function() { clickSubmit(pwInput.closest('form') || document); }, 250);
-                return 'both';
-              }
-              if (pwInput && ALLOW_PW) {
-                setNativeVal(pwInput, CREDS.password);
-                setTimeout(function() { clickSubmit(pwInput.closest('form') || document); }, 250);
-                return 'password';
-              }
-              if (emailInput && !pwInput && ALLOW_EMAIL) {
-                if (!emailInput.value) setNativeVal(emailInput, CREDS.email);
-                setTimeout(function() { clickSubmit(emailInput.closest('form') || document); }, 250);
-                return 'email';
-              }
-
-              // If a broadcaster shows a live stream login wall before revealing inputs, open it.
-              if (!IS_AUTH_PAGE && ALLOW_LOGIN_CLICK && !document.querySelector('video')) {
-                var loginTrigger = Array.from(document.querySelectorAll('a, button, [role="button"]')).find(function(el) {
-                  if (!isVis(el)) return false;
-                  var t = (el.innerText || el.textContent || el.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim();
-                  return /^(inloggen|aanmelden|log ?in|sign ?in)$/i.test(t);
+              // 3. Connected Gmail SSO first when no separate Keychain password is saved.
+              if (HAS_GMAIL && !HAS_PASSWORD) {
+                var googleBtn = queryAllDeep('a, button, [role="button"]').find(function(el) {
+                  if (!isVis(el) || el.dataset.kinoClicked) return false;
+                  return /(verder met google|doorgaan met google|inloggen met google|aanmelden met google|continue with google|sign in with google)/i.test(btnText(el));
                 });
-                if (loginTrigger) {
-                  loginTrigger.click();
-                  return 'open-login';
+                if (googleBtn) {
+                  googleBtn.dataset.kinoClicked = '1';
+                  googleBtn.click();
+                  return 'google-sso';
+                }
+              }
+
+              // 4. Both email & password visible.
+              if (emailInput && pwInput) {
+                if (HAS_PASSWORD) {
+                  if (!emailInput.dataset.kinoFilled && DATA.email) {
+                    emailInput.dataset.kinoFilled = '1';
+                    setNativeVal(emailInput, DATA.email);
+                  }
+                  if (!pwInput.dataset.kinoFilled) {
+                    pwInput.dataset.kinoFilled = '1';
+                    setNativeVal(pwInput, DATA.password);
+                    setTimeout(function() { clickSubmit(pwInput.closest('form') || document); }, 250);
+                    return 'filled-both';
+                  }
+                  return 'already-filled';
+                } else {
+                  if (!emailInput.dataset.kinoFilled && DATA.email) {
+                    emailInput.dataset.kinoFilled = '1';
+                    setNativeVal(emailInput, DATA.email);
+                  }
+                  return 'needs-password';
+                }
+              }
+
+              // 5. Password-only step (DPG / VRT two-step login).
+              if (pwInput) {
+                if (HAS_PASSWORD) {
+                  if (!pwInput.dataset.kinoFilled) {
+                    pwInput.dataset.kinoFilled = '1';
+                    setNativeVal(pwInput, DATA.password);
+                    setTimeout(function() { clickSubmit(pwInput.closest('form') || document); }, 250);
+                    return 'filled-password';
+                  }
+                  return 'already-filled';
+                }
+                return 'needs-password';
+              }
+
+              // 6. Email-only step — start with saved email or connected Gmail!
+              if (emailInput && DATA.email) {
+                if (!emailInput.dataset.kinoFilled) {
+                  emailInput.dataset.kinoFilled = '1';
+                  setNativeVal(emailInput, DATA.email);
+                  setTimeout(function() { clickSubmit(emailInput.closest('form') || document); }, 250);
+                  return 'filled-email';
+                }
+                return 'already-filled';
+              }
+
+              // 7. Inline login wall / "Continue with email" buttons (VTM GO, VRT MAX, Play).
+              var hasVideo = queryAllDeep('video').some(function(v) {
+                var r = v.getBoundingClientRect();
+                return r.width > 120 && r.height > 80;
+              });
+              if ((IS_AUTH_PAGE || !hasVideo) && (HAS_PASSWORD || HAS_GMAIL)) {
+                var emailStepBtn = queryAllDeep('a, button, [role="button"]').find(function(el) {
+                  if (!isVis(el) || el.dataset.kinoClicked) return false;
+                  return /^(ga verder met e-?mail|verder met e-?mail|log ?in met e-?mail|aanmelden met e-?mail|continue with e-?mail|sign in with e-?mail)$/i.test(btnText(el));
+                });
+                if (emailStepBtn) {
+                  emailStepBtn.dataset.kinoClicked = '1';
+                  emailStepBtn.click();
+                  return 'email-step';
+                }
+
+                if (!IS_AUTH_PAGE) {
+                  var loginWallBtn = queryAllDeep('a, button, [role="button"]').find(function(el) {
+                    if (!isVis(el) || el.dataset.kinoClicked) return false;
+                    return /^(inloggen|aanmelden|log ?in|sign ?in)$/i.test(btnText(el));
+                  });
+                  if (loginWallBtn) {
+                    loginWallBtn.dataset.kinoClicked = '1';
+                    loginWallBtn.click();
+                    return 'open-login';
+                  }
                 }
               }
 
@@ -337,15 +432,10 @@ struct TvOverlayWebView: UIViewRepresentable {
             webView.evaluateJavaScript(script) { [weak self] result, _ in
                 guard let self, let outcome = result as? String else { return }
                 Task { @MainActor in
-                    if outcome == "email" {
-                        self.state.recordAutoFillAttempt(network: network, step: "email")
-                    } else if outcome == "password" {
-                        self.state.recordAutoFillAttempt(network: network, step: "password")
-                    } else if outcome == "both" {
-                        self.state.recordAutoFillAttempt(network: network, step: "email")
-                        self.state.recordAutoFillAttempt(network: network, step: "password")
-                    } else if outcome == "open-login" {
-                        self.state.recordAutoFillAttempt(network: network, step: "open-login")
+                    if outcome == "needs-password" {
+                        self.state.promptSaveNetwork = network
+                    } else if outcome == "filled-both" || outcome == "filled-password" || outcome == "google-sso" {
+                        self.state.promptSaveNetwork = nil
                     }
                 }
             }

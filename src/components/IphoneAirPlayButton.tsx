@@ -168,14 +168,15 @@ export function IphoneAirPlayButton({ modelLabel, onOpenLiveTv }: IphoneAirPlayB
 
               <div className="space-y-3 text-sm text-[#B8C0CF] leading-relaxed">
                 <p>
-                  <strong className="text-white">Full-screen mirror:</strong> Swipe down from the
-                  top-right corner of your iPhone to open Control Center, then tap{' '}
-                  <strong className="text-white">Screen Mirroring</strong>.
+                  <strong className="text-white">Horizontal TV mode:</strong> Swipe down from the
+                  top-right corner of your iPhone, tap <strong className="text-white">Screen Mirroring</strong>,
+                  and pick your TV. Inside the Kino iOS app, the TV automatically fills horizontally
+                  in 16:9 while your iPhone stays upright as a controller.
                 </p>
                 <p>
                   <strong className="text-white">Direct HD AirPlay:</strong> Start any Live TV
                   channel first, then tap the <strong className="text-white">AirPlay</strong> icon
-                  inside the player for smooth native streaming.
+                  inside the player for smooth 16:9 streaming while using your iPhone normally.
                 </p>
               </div>
 

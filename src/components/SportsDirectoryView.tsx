@@ -489,7 +489,7 @@ export function SportsDirectoryView({
           className="absolute inset-0 bg-gradient-to-r from-[#07080B]/92 via-[#07080B]/52 to-transparent"
         />
 
-        <div className="relative z-10 w-full max-w-[1440px] mx-auto px-5 md:px-10 pt-28 pb-12 md:pb-16 flex flex-col md:flex-row md:items-end justify-between gap-8">
+        <div className="relative z-10 w-full max-w-[1440px] mx-auto px-5 md:px-10 pt-[calc(var(--kino-topbar-h,64px)+2rem)] pb-12 md:pb-16 flex flex-col md:flex-row md:items-end justify-between gap-8">
           <div className="max-w-2xl space-y-5">
             {activeHero ? (
               <>

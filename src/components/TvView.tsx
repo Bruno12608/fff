@@ -33,6 +33,7 @@ import {
   type TvChannel,
 } from '@/src/data/tvChannels';
 import { getKinoDesktop, type TvNetworkId, type TvVaultStatus } from '@/src/lib/desktop';
+import { auth } from '@/src/lib/firebase';
 import { isValidStreamUrl, parseM3uPlaylist } from '@/src/lib/m3u';
 import type { CustomStream, RecentTvEntry, TvReminder } from '@/src/types/media';
 
@@ -489,7 +490,7 @@ export function TvView({
       {/* Favorite TV Channels Bar at the very top of TV */}
       <section
         aria-labelledby="tv-favorites-title"
-        className="w-full border-b border-white/[0.08] bg-[linear-gradient(180deg,rgba(12,15,24,0.96)_0%,rgba(6,8,12,0.96)_100%)] pt-20 pb-4 relative overflow-hidden"
+        className="w-full border-b border-white/[0.08] bg-[linear-gradient(180deg,rgba(12,15,24,0.96)_0%,rgba(6,8,12,0.96)_100%)] pt-[calc(var(--kino-topbar-h,64px)+0.75rem)] md:pt-[calc(var(--kino-topbar-h,64px)+1rem)] pb-4 relative overflow-hidden"
       >
         <div
           aria-hidden="true"
@@ -1101,7 +1102,7 @@ export function TvView({
                           type="button"
                           onClick={() => {
                             setCredError(null);
-                            setCredEmail('');
+                            setCredEmail(auth.currentUser?.email ?? '');
                             setCredPassword('');
                             setEditingNetwork((cur) => (cur === acct.id ? null : acct.id));
                           }}

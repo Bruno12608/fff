@@ -16,7 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BrandLogo } from '@/src/components/BrandLogo';
 import { ShineButton } from '@/src/components/ui/shine-button';
 import type { DesktopTvState } from '@/src/lib/desktop';
@@ -34,9 +34,9 @@ interface TopBarProps {
   ) => void;
 }
 
-const NAV_ITEMS: Array<{ id: NavSection; label: string }> = [
+const NAV_ITEMS: Array<{ id: NavSection; label: string; mobileLabel?: string }> = [
   { id: 'home', label: 'Home' },
-  { id: 'movies-tv', label: 'Movies & TV Shows' },
+  { id: 'movies-tv', label: 'Movies & TV Shows', mobileLabel: 'Movies & TV' },
   { id: 'sports', label: 'Sports' },
   { id: 'tv', label: 'TV' },
   { id: 'mylist', label: 'My List' },
@@ -52,6 +52,7 @@ export function TopBar({
   onDesktopTvAction,
 }: TopBarProps) {
   const [scrolled, setScrolled] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -60,15 +61,38 @@ export function TopBar({
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const syncHeight = () => {
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      if (h > 0) {
+        document.documentElement.style.setProperty('--kino-topbar-h', `${h}px`);
+      }
+    };
+    syncHeight();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncHeight) : null;
+    ro?.observe(el);
+    window.addEventListener('resize', syncHeight);
+    window.addEventListener('orientationchange', syncHeight);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', syncHeight);
+      window.removeEventListener('orientationchange', syncHeight);
+    };
+  }, []);
+
   return (
     <header
-      className={`fixed top-0 inset-x-0 z-40 transition-all duration-300 ${
+      id="kino-topbar"
+      ref={headerRef}
+      className={`fixed top-0 inset-x-0 z-40 pt-[env(safe-area-inset-top,0px)] [transform:translateZ(0)] transition-colors duration-300 ${
         solid || scrolled
           ? 'kino-glass-bar'
-          : 'bg-gradient-to-b from-[#040508]/92 via-[#040508]/55 to-transparent border-b border-transparent'
+          : 'kino-glass-bar md:bg-none md:bg-gradient-to-b md:from-[#040508]/92 md:via-[#040508]/55 md:to-transparent md:border-b-transparent md:shadow-none md:backdrop-blur-none'
       }`}
     >
-      <div className="max-w-[1440px] mx-auto px-5 md:px-10 h-16 flex items-center justify-between gap-6">
+      <div className="max-w-[1440px] mx-auto px-3.5 sm:px-5 md:px-10 h-12 md:h-16 flex items-center justify-between gap-2 sm:gap-6">
         <button
           type="button"
           onClick={() => onSelectSection('home')}
@@ -115,9 +139,9 @@ export function TopBar({
           })}
         </nav>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {desktopTvState?.open && onDesktopTvAction && (
-            <div className="flex items-center gap-1 p-1 rounded-full kino-segmented mr-1">
+            <div className="hidden md:flex items-center gap-1 p-1 rounded-full kino-segmented mr-1">
               <button
                 type="button"
                 onClick={() => onDesktopTvAction('back')}
@@ -237,7 +261,7 @@ export function TopBar({
               onClick={onOpenGmail}
               aria-label="Open Gmail codes and confirmations"
               title="Gmail verification codes & sign-up links"
-              className="kino-btn-glass h-9 px-3 rounded-full inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
+              className="kino-btn-glass w-8 h-8 sm:w-auto sm:h-9 sm:px-3 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Mail className="w-3.5 h-3.5 text-[#D6DCE6]" aria-hidden="true" />
               <span className="hidden sm:inline">Mail</span>
@@ -248,9 +272,10 @@ export function TopBar({
             variant="ring"
             onClick={onOpenSearch}
             aria-label="Search library"
+            className="shrink-0"
           >
             <Search className="w-3.5 h-3.5 text-indigo-300" aria-hidden="true" />
-            <span>Search</span>
+            <span className="hidden sm:inline">Search</span>
             <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-white/[0.08] border border-white/[0.12] text-[#A9B2C3] leading-none">
               ⌘K
             </kbd>
@@ -258,9 +283,9 @@ export function TopBar({
         </div>
       </div>
 
-      {/* Compact mobile nav track */}
+      {/* Dedicated mobile navigation bar (always visible below logo row) */}
       <nav
-        className="flex md:hidden items-center gap-1.5 px-4 pb-2.5 overflow-x-auto no-scrollbar"
+        className="flex md:hidden items-center gap-1.5 px-3.5 py-2 border-t border-white/[0.07] bg-[#06080E]/92 overflow-x-auto no-scrollbar"
         aria-label="Mobile navigation"
       >
         {NAV_ITEMS.map((item) => {
@@ -270,10 +295,10 @@ export function TopBar({
               key={item.id}
               type="button"
               onClick={() => onSelectSection(item.id)}
-              className={`relative px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              className={`relative px-3 py-1.5 rounded-full text-[11.5px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 isActive
                   ? 'text-[#050609] font-semibold'
-                  : 'text-[#A6B0C2] bg-white/[0.05] border border-white/[0.07]'
+                  : 'text-[#B4BDCB] bg-white/[0.05] border border-white/[0.08]'
               }`}
             >
               {isActive && (
@@ -284,7 +309,7 @@ export function TopBar({
                   className="absolute inset-0 rounded-full kino-segment-active"
                 />
               )}
-              <span className="relative z-10">{item.label}</span>
+              <span className="relative z-10">{item.mobileLabel ?? item.label}</span>
             </button>
           );
         })}

@@ -84,6 +84,13 @@
     --accent-live: #EF4444;
     --accent-gold: #FFC421;
     --accent-emerald: #10B981;
+    --kino-topbar-h: 64px;
+  }
+
+  @media (max-width: 767px) {
+    :root {
+      --kino-topbar-h: calc(env(safe-area-inset-top, 0px) + 94px);
+    }
   }
 
   html {
@@ -126,9 +133,8 @@
   body {
     background-color: var(--canvas);
     color: var(--text-primary);
-    overflow-x: hidden;
+    overflow-x: clip;
     position: relative;
-    isolation: isolate;
   }
 
   body::before {
@@ -587,15 +593,14 @@ html[data-device="iphone"] body {
   -webkit-tap-highlight-color: transparent;
 }
 
-html[data-device="iphone"] header.kino-glass-bar,
-html[data-device="iphone"] header {
+html[data-device="iphone"] #kino-topbar {
   padding-top: var(--kino-safe-top);
 }
 
 html[data-device="iphone"] .kino-iphone-home {
   padding-left: var(--kino-pad-x);
   padding-right: var(--kino-pad-x);
-  padding-top: var(--kino-home-top);
+  padding-top: calc(var(--kino-topbar-h, 64px) + 1rem);
   padding-bottom: calc(4.5rem + var(--kino-safe-bottom));
 }
 

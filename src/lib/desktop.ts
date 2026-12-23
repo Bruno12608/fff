@@ -8,6 +8,7 @@ export interface DesktopTvState {
   adBlockEnabled?: boolean;
   muted?: boolean;
   isFullscreen?: boolean;
+  externalDisplayConnected?: boolean;
 }
 
 export type TvNetworkId = 'vtm' | 'vrt' | 'play';
@@ -57,6 +58,7 @@ export interface KinoDesktopBridge {
     password: string;
   }) => Promise<{ ok: boolean; emailHint?: string | null; error?: string }>;
   deleteTvCredential?: (network: TvNetworkId) => Promise<{ ok: boolean }>;
+  setConnectedEmail?: (email: string | null) => Promise<{ ok: boolean }>;
   onTvState: (callback: (state: DesktopTvState) => void) => () => void;
 }
 

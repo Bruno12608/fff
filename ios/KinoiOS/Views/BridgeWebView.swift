@@ -10,7 +10,8 @@ struct BridgeWebView: UIViewRepresentable {
         Coordinator(state: state)
     }
 
-    func makeUIView(context: Context) -> WKWebView {
+    func makeUIView(context: Context) -> WebViewHostContainer {
+        let host = WebViewHostContainer()
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
         config.allowsInlineMediaPlayback = true
@@ -54,14 +55,17 @@ struct BridgeWebView: UIViewRepresentable {
             webView.evaluateJavaScript(js, completionHandler: nil)
         }
 
+        ExternalDisplayManager.shared.registerMainWebView(webView, in: host)
+
         if let url = state.resolvedServerURL {
             context.coordinator.lastLoadedURL = url
             webView.load(URLRequest(url: url))
         }
-        return webView
+        return host
     }
 
-    func updateUIView(_ webView: WKWebView, context: Context) {
+    func updateUIView(_ host: WebViewHostContainer, context: Context) {
+        guard let webView = context.coordinator.webView else { return }
         if context.coordinator.lastReloadNonce != state.mainReloadNonce {
             context.coordinator.lastReloadNonce = state.mainReloadNonce
             if let url = state.resolvedServerURL {
@@ -189,6 +193,9 @@ struct BridgeWebView: UIViewRepresentable {
         deleteTvCredential: function(network) {
           return send('deleteTvCredential', { network: String(network || '') });
         },
+        setConnectedEmail: function(email) {
+          return send('setConnectedEmail', { email: email ? String(email) : null });
+        },
         onTvState: function(callback) {
           if (typeof callback === 'function') listeners.push(callback);
           return function() {
@@ -296,6 +303,11 @@ struct BridgeWebView: UIViewRepresentable {
                 case "deleteTvCredential":
                     let network = payload["network"] as? String ?? ""
                     state.deleteCredential(network: network)
+                    resolveJS(id: reqId, result: ["ok": true])
+
+                case "setConnectedEmail":
+                    let email = payload["email"] as? String
+                    state.setConnectedEmail(email)
                     resolveJS(id: reqId, result: ["ok": true])
 
                 default:

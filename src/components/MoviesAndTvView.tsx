@@ -792,7 +792,7 @@ export function MoviesAndTvView({
   return (
     <div className="min-h-screen bg-[#040508] pb-20">
       {/* Sleek unified section toolbar directly below TopBar */}
-      <div className="pt-16 bg-[#05070B]/85 backdrop-blur-xl border-b border-white/[0.06]">
+      <div className="pt-[var(--kino-topbar-h,64px)] bg-[#05070B]/85 backdrop-blur-xl border-b border-white/[0.06]">
         <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-3 flex items-center justify-between gap-4 overflow-x-auto kino-row-scroll">
           <div className="flex items-center gap-3.5 md:gap-5 shrink-0">
             <h1 className="font-display text-lg md:text-xl font-semibold tracking-tight text-[#F5F6F8] whitespace-nowrap shrink-0">
@@ -955,7 +955,7 @@ export function MoviesAndTvView({
                 className="absolute inset-0 bg-gradient-to-r from-[#040508]/80 via-[#040508]/18 to-transparent"
               />
 
-              <div className="relative z-20 w-full max-w-[1440px] mx-auto px-5 md:px-10 pt-24 pb-8 md:pb-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
+              <div className="relative z-20 w-full max-w-[1440px] mx-auto px-5 md:px-10 pt-12 md:pt-24 pb-8 md:pb-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
                 <div className="max-w-lg space-y-2.5 drop-shadow-[0_2px_18px_rgba(0,0,0,0.65)]">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/75 font-mono tabular-nums">
                     {heroMetaParts.map((part, idx) => (

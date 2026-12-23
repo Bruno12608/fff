@@ -139,7 +139,7 @@ export function BrowserPreviewView() {
 
   return (
     <section
-      className="pt-16 min-h-screen flex flex-col bg-[#07080B] text-[#F5F6F8]"
+      className="pt-[var(--kino-topbar-h,64px)] min-h-screen flex flex-col bg-[#07080B] text-[#F5F6F8]"
       aria-label="IkBetaalJustNiksNET Built-in Browser Preview"
     >
       {/* Navigation bar mirroring tvOS BrowserView.swift */}

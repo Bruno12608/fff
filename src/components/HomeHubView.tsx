@@ -398,7 +398,7 @@ export function HomeHubView({
   const secondaryTv = recentTv.slice(1, 4);
 
   return (
-    <div className="kino-iphone-home max-w-[1440px] mx-auto px-5 md:px-10 pt-24 md:pt-28 pb-20 space-y-9">
+    <div className="kino-iphone-home max-w-[1440px] mx-auto px-5 md:px-10 pt-[calc(var(--kino-topbar-h,64px)+1rem)] md:pt-[calc(var(--kino-topbar-h,64px)+2rem)] pb-20 space-y-9">
       {/* Big animated AirPlay shortcut — shown exclusively on iPhone */}
       {iphone.isIphone && (
         <SectionReveal immediate>

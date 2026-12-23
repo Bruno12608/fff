@@ -10,10 +10,12 @@ interface BrandLogoProps {
  * in a razor-sharp tilted yellow "NET" tag.
  */
 export function BrandLogo({ compact = false }: BrandLogoProps) {
-  const iconSize = compact ? 'w-6 h-6 rounded-[6px]' : 'w-8 h-8 rounded-[9px]';
+  const iconSize = compact
+    ? 'w-6 h-6 rounded-[6px]'
+    : 'w-6 h-6 sm:w-8 sm:h-8 rounded-[6px] sm:rounded-[9px]';
 
   return (
-    <span className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 select-none">
+    <span className="inline-flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0 select-none">
       {/* Sleek geometric Ø-Play broadcast mark */}
       <span
         aria-hidden="true"
@@ -62,7 +64,7 @@ export function BrandLogo({ compact = false }: BrandLogoProps) {
       {/* Bold Telenet-style alternating colour wordmark */}
       <span
         className={`relative font-display font-extrabold tracking-[-0.04em] leading-none flex items-center ${
-          compact ? 'text-[13px]' : 'text-[15px] sm:text-[17px]'
+          compact ? 'text-[13px]' : 'text-[13.5px] sm:text-[17px]'
         }`}
       >
         <span className="text-[#F7F9FC]">Ik</span>
@@ -71,7 +73,7 @@ export function BrandLogo({ compact = false }: BrandLogoProps) {
         <span className="text-[#FFC421]">Niks</span>
         <span
           className={`ml-1 inline-flex items-center justify-center rounded-[4px] -skew-x-6 bg-[#FFC421] text-[#0F1B24] font-black tracking-[0.03em] shadow-[0_3px_12px_-3px_rgba(255,196,33,0.7)] transition-transform duration-200 group-hover:-skew-x-12 group-hover:scale-105 ${
-            compact ? 'px-1.5 py-[2px] text-[9.5px]' : 'px-1.5 py-[3px] text-[10.5px] sm:text-[11.5px]'
+            compact ? 'px-1.5 py-[2px] text-[9.5px]' : 'px-1 py-[2px] sm:px-1.5 sm:py-[3px] text-[9px] sm:text-[11.5px]'
           }`}
         >
           <span className="skew-x-6 group-hover:skew-x-12 transition-transform duration-200">

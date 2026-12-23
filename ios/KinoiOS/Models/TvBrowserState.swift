@@ -8,6 +8,7 @@ final class TvBrowserState: ObservableObject {
     static let defaultServerURL = "https://ais-pre-euqypmqmhvktg425pjbbvz-1055017291405.europe-west2.run.app"
     private static let serverURLKey = "kino.ios.serverURL"
     private static let desktopHostsKey = "kino.ios.desktopUserAgentHosts"
+    private static let connectedEmailKey = "kino.ios.connectedEmail"
 
     static let mobileUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1"
     static let desktopUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Safari/605.1.15"
@@ -42,6 +43,17 @@ final class TvBrowserState: ObservableObject {
     @Published var overlayAutoPlay: Bool = false
     @Published var overlayNetwork: String?
     @Published var overlayError: String?
+    @Published var promptSaveNetwork: String?
+    @Published var externalDisplayConnected: Bool = false
+    @Published var connectedEmail: String? {
+        didSet {
+            if let email = connectedEmail, !email.isEmpty {
+                UserDefaults.standard.set(email, forKey: Self.connectedEmailKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: Self.connectedEmailKey)
+            }
+        }
+    }
 
     @Published private(set) var desktopUserAgentHosts: Set<String>
 
@@ -56,6 +68,17 @@ final class TvBrowserState: ObservableObject {
         if UserDefaults.standard.object(forKey: Self.autoFillEnabledKey) != nil {
             self.autoFillEnabled = UserDefaults.standard.bool(forKey: Self.autoFillEnabledKey)
         }
+        self.connectedEmail = UserDefaults.standard.string(forKey: Self.connectedEmailKey)
+    }
+
+    func setConnectedEmail(_ email: String?) {
+        let trimmed = email?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.connectedEmail = trimmed.isEmpty ? nil : trimmed
+    }
+
+    func setExternalDisplayConnected(_ connected: Bool) {
+        externalDisplayConnected = connected
+        emitStateToJS()
     }
 
     var resolvedServerURL: URL? {
@@ -115,6 +138,7 @@ final class TvBrowserState: ObservableObject {
         overlayAutoPlay = false
         overlayNetwork = nil
         overlayError = nil
+        promptSaveNetwork = nil
         isTheaterMode = false
         emitStateToJS()
     }
@@ -140,6 +164,7 @@ final class TvBrowserState: ObservableObject {
             "adBlockEnabled": true,
             "muted": isMuted,
             "isFullscreen": isTheaterMode,
+            "externalDisplayConnected": externalDisplayConnected,
         ]
         onStateChange?(payload)
     }
