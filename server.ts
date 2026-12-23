@@ -1438,6 +1438,7 @@ const EPG_CHANNEL_SPECS: EpgChannelSpec[] = [
     monogram: 'VTM',
     tone: ['#1E2232', '#090B12'],
     liveUrl: 'https://www.vtmgo.be/vtmgo/live-kijken/vtm',
+    autoSelect: 'VTM',
   },
   {
     id: 'VTM2.be',
@@ -1447,6 +1448,7 @@ const EPG_CHANNEL_SPECS: EpgChannelSpec[] = [
     monogram: '2',
     tone: ['#182330', '#080C12'],
     liveUrl: 'https://www.vtmgo.be/vtmgo/live-kijken/vtm2',
+    autoSelect: 'VTM 2',
   },
   {
     id: 'VTM3.be',
@@ -1456,6 +1458,7 @@ const EPG_CHANNEL_SPECS: EpgChannelSpec[] = [
     monogram: '3',
     tone: ['#231C30', '#0A0812'],
     liveUrl: 'https://www.vtmgo.be/vtmgo/live-kijken/vtm3',
+    autoSelect: 'VTM 3',
   },
   {
     id: 'VTM.4.be',
@@ -1465,6 +1468,7 @@ const EPG_CHANNEL_SPECS: EpgChannelSpec[] = [
     monogram: '4',
     tone: ['#2A1E1B', '#0D0908'],
     liveUrl: 'https://www.vtmgo.be/vtmgo/live-kijken/vtm4',
+    autoSelect: 'VTM 4',
   },
   {
     id: 'VTM.GOLD.be',
@@ -1474,6 +1478,7 @@ const EPG_CHANNEL_SPECS: EpgChannelSpec[] = [
     monogram: 'G',
     tone: ['#2B2415', '#0D0B07'],
     liveUrl: 'https://www.vtmgo.be/vtmgo/live-kijken/vtm-gold',
+    autoSelect: 'VTM GOLD',
   },
   {
     id: 'Play.be',
@@ -1483,6 +1488,7 @@ const EPG_CHANNEL_SPECS: EpgChannelSpec[] = [
     monogram: 'P',
     tone: ['#2B182E', '#0B070D'],
     liveUrl: 'https://www.play.tv/live-kijken/play',
+    autoSelect: 'Play',
   },
   {
     id: 'Play.Fictie.be',
@@ -1492,6 +1498,7 @@ const EPG_CHANNEL_SPECS: EpgChannelSpec[] = [
     monogram: 'PF',
     tone: ['#221933', '#09070F'],
     liveUrl: 'https://www.play.tv/live-kijken/play-fictie',
+    autoSelect: 'Play Fictie',
   },
   {
     id: 'Play.Actie.be',
@@ -1501,6 +1508,7 @@ const EPG_CHANNEL_SPECS: EpgChannelSpec[] = [
     monogram: 'PA',
     tone: ['#2F1919', '#0E0707'],
     liveUrl: 'https://www.play.tv/live-kijken/play-actie',
+    autoSelect: 'Play Actie',
   },
   {
     id: 'Play.Reality.be',
@@ -1510,6 +1518,7 @@ const EPG_CHANNEL_SPECS: EpgChannelSpec[] = [
     monogram: 'PR',
     tone: ['#18222F', '#070A0F'],
     liveUrl: 'https://www.play.tv/live-kijken/play',
+    autoSelect: 'Play',
   },
   {
     id: 'NPO1.be',
@@ -1519,6 +1528,7 @@ const EPG_CHANNEL_SPECS: EpgChannelSpec[] = [
     monogram: 'N1',
     tone: ['#1F242D', '#090B0F'],
     liveUrl: 'https://npo.nl/start/live/npo-1',
+    autoSelect: 'NPO 1',
   },
   {
     id: 'NPO2.be',
@@ -1528,6 +1538,7 @@ const EPG_CHANNEL_SPECS: EpgChannelSpec[] = [
     monogram: 'N2',
     tone: ['#25211D', '#0B0A08'],
     liveUrl: 'https://npo.nl/start/live/npo-2',
+    autoSelect: 'NPO 2',
   },
   {
     id: 'NPO3.be',
@@ -1537,6 +1548,7 @@ const EPG_CHANNEL_SPECS: EpgChannelSpec[] = [
     monogram: 'N3',
     tone: ['#192626', '#070D0D'],
     liveUrl: 'https://npo.nl/start/live/npo-3',
+    autoSelect: 'NPO 3',
   },
 ];
 

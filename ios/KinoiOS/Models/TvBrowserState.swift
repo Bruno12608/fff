@@ -44,6 +44,10 @@ final class TvBrowserState: ObservableObject {
     @Published var overlayNetwork: String?
     @Published var overlayError: String?
     @Published var promptSaveNetwork: String?
+    @Published var authStatusHint: String?
+    @Published var intendedLiveURL: URL?
+    @Published var didReturnToIntendedLive: Bool = false
+    @Published var autoSignupMode: Bool = false
     @Published var externalDisplayConnected: Bool = false
     @Published var connectedEmail: String? {
         didSet {
@@ -109,21 +113,44 @@ final class TvBrowserState: ObservableObject {
         overlayReloadNonce += 1
     }
 
-    func openOverlay(urlString: String, theater: Bool = true, autoSelect: String? = nil, autoPlay: Bool = false) {
+    func openOverlay(urlString: String, theater: Bool = true, autoSelect: String? = nil, autoPlay: Bool = false, signupMode: Bool = false) {
         guard let url = URL(string: urlString),
               let scheme = url.scheme?.lowercased(),
-              scheme == "https" || scheme == "http" else {
+              scheme == "http" || scheme == "https" else {
             return
         }
         overlayError = nil
+        authStatusHint = nil
+        promptSaveNetwork = nil
         overlayURL = url
         overlayTitle = url.host?.replacingOccurrences(of: "www.", with: "") ?? "Live TV"
         overlayAutoSelect = autoSelect
         overlayAutoPlay = autoPlay
+        autoSignupMode = signupMode
+        let path = url.path.lowercased()
+        if path.contains("/livestream/video/") || path.contains("/live-kijken/") || path.contains("/start/live/") {
+            intendedLiveURL = url
+        } else {
+            intendedLiveURL = nil
+        }
+        didReturnToIntendedLive = false
         overlayNetwork = matchBroadcaster(for: url)
         isTheaterMode = theater
         isOverlayOpen = true
         emitStateToJS()
+    }
+
+    func openGuidedSignup(network: String) {
+        let key = network.lowercased()
+        let target: String
+        switch key {
+        case "vtm": target = "https://www.vtmgo.be/vtmgo/live-kijken/vtm"
+        case "vrt": target = "https://www.vrt.be/vrtmax/"
+        case "play": target = "https://www.play.tv/"
+        default: return
+        }
+        showSettings = false
+        openOverlay(urlString: target, theater: false, autoSelect: nil, autoPlay: false, signupMode: true)
     }
 
     func closeOverlay() {
@@ -139,6 +166,10 @@ final class TvBrowserState: ObservableObject {
         overlayNetwork = nil
         overlayError = nil
         promptSaveNetwork = nil
+        authStatusHint = nil
+        intendedLiveURL = nil
+        didReturnToIntendedLive = false
+        autoSignupMode = false
         isTheaterMode = false
         emitStateToJS()
     }
@@ -171,7 +202,7 @@ final class TvBrowserState: ObservableObject {
 
     static let broadcasterDomains: [String: [String]] = [
         "vrt": ["vrt.be", "vrtmax.be"],
-        "vtm": ["vtmgo.be", "dpgmedia.be", "dpgmedia.nl", "myvtm.be"],
+        "vtm": ["vtmgo.be", "dpgmedia.be", "dpgmedia.nl", "myvtm.be", "privacy.dpgmedia.be", "myprivacy.dpgmedia.be", "login.dpgmedia.be", "account.dpgmedia.be"],
         "play": ["play.tv", "goplay.be", "playmedia.be"],
     ]
 
@@ -209,13 +240,17 @@ final class TvBrowserState: ObservableObject {
         let host = url.host?.lowercased() ?? ""
         let path = url.path.lowercased()
         let query = url.query?.lowercased() ?? ""
-        if host.hasPrefix("login.") || host.hasPrefix("auth.") || host.hasPrefix("id.") || host.hasPrefix("connect.") || host.hasPrefix("accounts.") || host.hasPrefix("myprivacy.") {
+        if host.hasPrefix("login.") || host.hasPrefix("auth.") || host.hasPrefix("id.") || host.hasPrefix("connect.") || host.hasPrefix("accounts.") || host.hasPrefix("account.") || host.hasPrefix("myprivacy.") || host.hasPrefix("privacy.") {
+            return true
+        }
+        if host.contains("dpgmedia.") && (path.contains("login") || path.contains("register") || path.contains("consent") || path.contains("privacy") || path.contains("account") || path.contains("auth")) {
             return true
         }
         let tokens = [
-            "login", "signin", "sign-in", "inloggen", "aanmelden",
+            "login", "signin", "sign-in", "signup", "sign-up", "register", "registreer",
+            "inloggen", "aanmelden", "maak-account", "create-account",
             "authorize", "oauth", "openid", "account", "profiel",
-            "mijn-", "sso", "idp", "cas", "gigya", "auth",
+            "mijn-", "sso", "idp", "cas", "gigya", "auth", "consent", "privacy",
         ]
         return tokens.contains { path.contains($0) || query.contains($0) }
     }
@@ -302,6 +337,29 @@ final class TvBrowserState: ObservableObject {
             "ok": true,
             "emailHint": KeychainVault.maskEmail(cleanEmail) as Any,
         ]
+    }
+
+    func saveSharedCredential(email: String, password: String, networks: [String]) -> [String: Any] {
+        let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanEmail.isEmpty, !password.isEmpty else {
+            return ["ok": false, "error": "Enter both email and password."]
+        }
+        let targets = networks.map { $0.lowercased() }.filter { KeychainVault.isSupportedNetwork($0) }
+        guard !targets.isEmpty else {
+            return ["ok": false, "error": "Select at least one broadcaster."]
+        }
+        var savedCount = 0
+        for net in targets {
+            if KeychainVault.save(network: net, email: cleanEmail, password: password) {
+                resetAutoFillCooldowns(for: net)
+                savedCount += 1
+            }
+        }
+        vaultVersion += 1
+        if savedCount == 0 {
+            return ["ok": false, "error": "Could not save credentials to iOS Keychain."]
+        }
+        return ["ok": true, "count": savedCount]
     }
 
     func deleteCredential(network: String) {

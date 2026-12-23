@@ -11,7 +11,13 @@ struct ContentView: View {
 
             BridgeWebView()
                 .ignoresSafeArea()
-                .opacity(externalDisplay.isExternalConnected ? 0 : 1)
+
+            if state.isOverlayOpen {
+                TvOverlayContainer()
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .allowsHitTesting(!externalDisplay.isExternalConnected)
+                    .zIndex(20)
+            }
 
             if externalDisplay.isExternalConnected {
                 AirPlayRemoteOverlay()
@@ -40,12 +46,6 @@ struct ContentView: View {
 
             if let loadError = state.mainLoadError {
                 offlineBanner(message: loadError)
-            }
-
-            if !externalDisplay.isExternalConnected && state.isOverlayOpen {
-                TvOverlayContainer()
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .zIndex(20)
             }
         }
         .animation(.spring(response: 0.32, dampingFraction: 0.88), value: state.isOverlayOpen)
@@ -212,6 +212,14 @@ private struct TvOverlayContainer: View {
                     .padding(.vertical, 6)
                     .background(Color.white, in: Capsule())
                 }
+            } else if let hint = state.authStatusHint {
+                Text(hint)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .lineLimit(1)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(Color.white.opacity(0.14), in: Capsule())
             }
 
             Menu {
@@ -279,6 +287,7 @@ private struct TvOverlayContainer: View {
 
 private struct AirPlayRemoteOverlay: View {
     @EnvironmentObject private var state: TvBrowserState
+    @EnvironmentObject private var externalDisplay: ExternalDisplayManager
 
     var body: some View {
         VStack(spacing: 28) {
@@ -378,6 +387,17 @@ private struct AirPlayRemoteOverlay: View {
                 }
             }
 
+            Button {
+                externalDisplay.tvModeEnabled.toggle()
+            } label: {
+                Label("Mirror iPhone Screen Instead", systemImage: "rectangle.on.rectangle")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 9)
+                    .background(Color.white.opacity(0.1), in: Capsule())
+            }
+
             Spacer()
 
             Button {
@@ -403,9 +423,13 @@ private struct ServerSettingsSheet: View {
     @State private var draftEmail: String = ""
     @State private var draftPassword: String = ""
     @State private var saveError: String?
+    @State private var quickEmail: String = ""
+    @State private var quickPassword: String = ""
+    @State private var quickTargets: Set<String> = ["vtm", "vrt", "play"]
+    @State private var quickFeedback: String?
 
     private let networks: [(id: String, label: String)] = [
-        ("vtm", "VTM GO"),
+        ("vtm", "VTM GO (DPG)"),
         ("vrt", "VRT MAX"),
         ("play", "Play"),
     ]
@@ -421,6 +445,58 @@ private struct ServerSettingsSheet: View {
                     Button("Reset to Default") {
                         draftURL = TvBrowserState.defaultServerURL
                     }
+                }
+
+                Section {
+                    TextField("Email (uses connected Gmail by default)", text: $quickEmail)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.emailAddress)
+                    SecureField("Password for selected broadcasters", text: $quickPassword)
+                    HStack(spacing: 8) {
+                        ForEach(networks, id: \.id) { net in
+                            let selected = quickTargets.contains(net.id)
+                            Button {
+                                if selected {
+                                    quickTargets.remove(net.id)
+                                } else {
+                                    quickTargets.insert(net.id)
+                                }
+                            } label: {
+                                Text(net.id.uppercased())
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(selected ? .black : .primary)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background(selected ? Color.white : Color.secondary.opacity(0.18), in: Capsule())
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    }
+                    Button("Save Login for Selected") {
+                        let res = state.saveSharedCredential(
+                            email: quickEmail,
+                            password: quickPassword,
+                            networks: Array(quickTargets)
+                        )
+                        if (res["ok"] as? Bool) == true {
+                            let count = (res["count"] as? Int) ?? 0
+                            quickPassword = ""
+                            quickFeedback = "Saved to iOS Keychain for \(count) broadcaster\(count == 1 ? "" : "s")."
+                        } else {
+                            quickFeedback = (res["error"] as? String) ?? "Could not save."
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    if let quickFeedback {
+                        Text(quickFeedback)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("Quick Setup — All Broadcasters")
+                } footer: {
+                    Text("Enter one email and password to enable automatic sign-in across VTM GO (DPG Media), VRT MAX, and Play. Stored only inside your iPhone’s encrypted Keychain.")
                 }
 
                 Section {
@@ -453,6 +529,10 @@ private struct ServerSettingsSheet: View {
                                 }
                                 .buttonStyle(.borderless)
                             }
+                            Button("Sign Up") {
+                                state.openGuidedSignup(network: net.id)
+                            }
+                            .buttonStyle(.borderless)
                             Button(saved != nil ? "Edit" : "Add") {
                                 editingNetwork = net.id
                                 draftEmail = saved?.email ?? state.connectedEmail ?? ""
@@ -535,6 +615,9 @@ private struct ServerSettingsSheet: View {
             }
             .onAppear {
                 draftURL = state.serverURLString
+                if quickEmail.isEmpty {
+                    quickEmail = state.connectedEmail ?? ""
+                }
                 if let promptNet = state.promptSaveNetwork {
                     editingNetwork = promptNet
                     draftEmail = KeychainVault.load(network: promptNet)?.email ?? state.connectedEmail ?? ""

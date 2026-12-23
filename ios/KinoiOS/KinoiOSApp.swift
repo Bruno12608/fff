@@ -8,6 +8,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         supportedInterfaceOrientationsFor window: UIWindow?
     ) -> UIInterfaceOrientationMask {
+        if let window, window === ExternalDisplayManager.shared.externalWindow {
+            return .landscape
+        }
         if UIDevice.current.userInterfaceIdiom == .phone {
             return .portrait
         }

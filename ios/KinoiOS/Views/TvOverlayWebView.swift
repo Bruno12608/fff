@@ -22,6 +22,16 @@ struct TvOverlayWebView: UIViewRepresentable {
         config.allowsPictureInPictureMediaPlayback = true
         config.defaultWebpagePreferences.allowsContentJavaScript = true
 
+        // Dismiss privacy/cookie banners even inside cross-origin DPG/OneTrust/Didomi iframes.
+        let controller = WKUserContentController()
+        let consentScript = WKUserScript(
+            source: Self.cookieConsentJavaScript,
+            injectionTime: .atDocumentEnd,
+            forMainFrameOnly: false
+        )
+        controller.addUserScript(consentScript)
+        config.userContentController = controller
+
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
@@ -124,14 +134,17 @@ struct TvOverlayWebView: UIViewRepresentable {
             scanTimer?.invalidate()
         }
 
+        /// Lightweight cross-frame consent helper so DPG myprivacy / OneTrust / Didomi iframes dismiss cleanly.
         func startAutoLoginScanner() {
             scanTimer?.invalidate()
-            // Continuously catch SPA login prompts, modals, cookie walls & multi-step redirects.
-            scanTimer = Timer.scheduledTimer(withTimeInterval: 1.2, repeats: true) { [weak self] _ in
+            scanTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
                 guard let self, let webView = self.webView, let activeURL = webView.url else { return }
                 Task { @MainActor in
-                    guard self.state.isOverlayOpen, self.state.autoFillEnabled else { return }
-                    self.runAutoLoginCheck(in: webView, url: activeURL)
+                    guard self.state.isOverlayOpen else { return }
+                    self.maybeReturnToIntendedStream(in: webView, currentURL: activeURL)
+                    if self.state.autoFillEnabled {
+                        self.runAutoLoginCheck(in: webView, url: activeURL)
+                    }
                 }
             }
         }
@@ -194,23 +207,56 @@ struct TvOverlayWebView: UIViewRepresentable {
                 || path.contains("/start/live/")
         }
 
+        private func isGenericLandingPage(_ url: URL) -> Bool {
+            let path = url.path.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            return path.isEmpty || path == "vtmgo" || path == "home" || path == "start" || path == "vrtmax" || path == "vtmgo/live-kijken" || path == "live-kijken" || path == "live"
+        }
+
+        @MainActor
+        private func maybeReturnToIntendedStream(in webView: WKWebView, currentURL: URL) {
+            guard !state.didReturnToIntendedLive,
+                  let target = state.intendedLiveURL,
+                  !state.isLoginOrAuthURL(currentURL) else { return }
+
+            let targetHost = (target.host ?? "").lowercased().replacingOccurrences(of: "^www\\.", with: "", options: .regularExpression)
+            let curHost = (currentURL.host ?? "").lowercased().replacingOccurrences(of: "^www\\.", with: "", options: .regularExpression)
+            guard !targetHost.isEmpty, curHost == targetHost || curHost.hasSuffix(".\(targetHost)") else { return }
+
+            let curPath = currentURL.path.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            let targetPath = target.path.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            if curPath == targetPath {
+                state.didReturnToIntendedLive = true
+                return
+            }
+
+            if isGenericLandingPage(currentURL) {
+                state.didReturnToIntendedLive = true
+                didRunAutoAction = false
+                state.authStatusHint = "Opening channel…"
+                webView.load(URLRequest(url: target))
+            }
+        }
+
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             Task { @MainActor in
                 state.overlayError = nil
 
                 if let currentURL = webView.url {
+                    maybeReturnToIntendedStream(in: webView, currentURL: currentURL)
                     runAutoLoginCheck(in: webView, url: currentURL)
                 }
 
                 guard !didRunAutoAction else { return }
                 let autoSelect = state.overlayAutoSelect
                 let autoPlay = state.overlayAutoPlay
-                if isDirectLiveStreamURL(webView.url) {
+                let currentPath = webView.url?.path.lowercased() ?? ""
+
+                if currentPath.contains("/livestream/video/") || currentPath.contains("/start/live/") {
                     didRunAutoAction = true
                     runAutoPlay(in: webView)
-                } else if let label = autoSelect, !label.isEmpty {
+                } else if let label = autoSelect, !label.isEmpty, !state.isLoginOrAuthURL(webView.url ?? URL(string: "about:blank")!) {
                     didRunAutoAction = true
-                    runAutoSelect(in: webView, label: label)
+                    runAutoSelectOrPlay(in: webView, label: label)
                 } else if autoPlay {
                     didRunAutoAction = true
                     runAutoPlay(in: webView)
@@ -220,20 +266,24 @@ struct TvOverlayWebView: UIViewRepresentable {
 
         @MainActor
         private func runAutoLoginCheck(in webView: WKWebView, url: URL) {
-            guard state.autoFillEnabled,
-                  let network = state.matchBroadcaster(for: url) else {
-                if state.promptSaveNetwork != nil {
-                    state.promptSaveNetwork = nil
-                }
+            guard state.autoFillEnabled else { return }
+
+            let host = url.host?.lowercased() ?? ""
+            let isNpo = host == "npo.nl" || host.hasSuffix(".npo.nl") || host == "npostart.nl" || host.hasSuffix(".npostart.nl")
+            let network = state.matchBroadcaster(for: url)
+            if network == nil && !isNpo {
+                if state.promptSaveNetwork != nil { state.promptSaveNetwork = nil }
+                if state.authStatusHint != nil { state.authStatusHint = nil }
                 return
             }
 
-            let saved = KeychainVault.load(network: network)
+            let saved = network.flatMap { KeychainVault.load(network: $0) }
             let preferredEmail = saved?.email ?? state.connectedEmail ?? ""
             let savedPassword = saved?.password ?? ""
             let hasPassword = !savedPassword.isEmpty
             let isAuthPage = state.isLoginOrAuthURL(url)
             let hasConnectedGmail = !(state.connectedEmail ?? "").isEmpty
+            let signupMode = state.autoSignupMode
 
             guard let payloadData = try? JSONSerialization.data(withJSONObject: [
                 "email": preferredEmail,
@@ -250,6 +300,7 @@ struct TvOverlayWebView: UIViewRepresentable {
               var HAS_PASSWORD = \(hasPassword ? "true" : "false");
               var HAS_GMAIL = \(hasConnectedGmail ? "true" : "false");
               var IS_AUTH_PAGE = \(isAuthPage ? "true" : "false");
+              var SIGNUP_MODE = \(signupMode ? "true" : "false");
 
               // Recursively collect elements across document and open Shadow DOMs.
               function queryAllDeep(selector, root, out) {
@@ -308,7 +359,7 @@ struct TvOverlayWebView: UIViewRepresentable {
               }
 
               // 1. Always dismiss cookie banners (OneTrust, Didomi, DPG Privacy) first.
-              var directCookie = queryAllDeep('#onetrust-accept-btn-handler, #didomi-notice-agree-button, button[data-testid*="accept" i]').find(isVis);
+              var directCookie = queryAllDeep('#pg-accept-btn, #onetrust-accept-btn-handler, #didomi-notice-agree-button, button[data-testid*="accept" i], button[title*="Akkoord" i]').find(isVis);
               if (directCookie && !directCookie.dataset.kinoClicked) {
                 directCookie.dataset.kinoClicked = '1';
                 directCookie.click();
@@ -316,7 +367,7 @@ struct TvOverlayWebView: UIViewRepresentable {
               }
               var cookieBtn = queryAllDeep('button, [role="button"], a').find(function(b) {
                 if (!isVis(b) || b.dataset.kinoClicked) return false;
-                return /^(alles accepteren|accepteren|akkoord|ga akkoord|accept all|allow all|agree)$/i.test(btnText(b));
+                return /^(alles accepteren|accepteren|akkoord|ga akkoord|accepteer en ga verder|accepteer alles|accept all|allow all|agree)$/i.test(btnText(b));
               });
               if (cookieBtn) {
                 cookieBtn.dataset.kinoClicked = '1';
@@ -324,19 +375,52 @@ struct TvOverlayWebView: UIViewRepresentable {
                 return 'cookie';
               }
 
-              // Skip automation if a captcha challenge is present.
+              // Pause cleanly if a CAPTCHA challenge is present.
               if (queryAllDeep('iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="turnstile"]').length > 0) {
                 return 'captcha';
               }
 
-              // 2. Locate login inputs across document + Shadow DOMs.
+              // Pause cleanly if a verification / OTP code field is visible so the user can check Gmail Codes.
+              var otpInput = queryAllDeep('input[autocomplete="one-time-code"], input[name*="otp" i], input[name*="code" i], input[id*="code" i]').find(isVis);
+              if (otpInput) {
+                return 'otp';
+              }
+
+              // 2. Locate login / signup inputs across document + Shadow DOMs.
               var pwInput = queryAllDeep('input[type="password"]').find(isVis);
               var emailInput = queryAllDeep(
                 'input[type="email"], input[name*="mail" i], input[name*="user" i], input[name*="login" i], input[id*="mail" i], input[id*="user" i], input[autocomplete*="email" i], input[autocomplete*="username" i], input[placeholder*="e-mail" i], input[placeholder*="email" i]'
               ).find(isVis);
 
+              // Guided Sign-Up mode: switch to Create Account tab/link first, then pre-fill email & password.
+              if (SIGNUP_MODE) {
+                if (!emailInput && !pwInput) {
+                  var signupTrigger = queryAllDeep('a, button, [role="button"]').find(function(el) {
+                    if (!isVis(el) || el.dataset.kinoClicked) return false;
+                    return /(maak.*account|account aanmaken|registreren|nieuwe? account|create account|sign up|register)/i.test(btnText(el));
+                  });
+                  if (signupTrigger) {
+                    signupTrigger.dataset.kinoClicked = '1';
+                    signupTrigger.click();
+                    return 'signup-open';
+                  }
+                }
+                if (emailInput && !emailInput.dataset.kinoFilled && DATA.email) {
+                  emailInput.dataset.kinoFilled = '1';
+                  setNativeVal(emailInput, DATA.email);
+                }
+                if (pwInput && HAS_PASSWORD && !pwInput.dataset.kinoFilled) {
+                  pwInput.dataset.kinoFilled = '1';
+                  setNativeVal(pwInput, DATA.password);
+                  return 'signup-filled';
+                }
+                if (emailInput && DATA.email) {
+                  return 'signup-ready';
+                }
+              }
+
               // 3. Connected Gmail SSO first when no separate Keychain password is saved.
-              if (HAS_GMAIL && !HAS_PASSWORD) {
+              if (HAS_GMAIL && !HAS_PASSWORD && !SIGNUP_MODE) {
                 var googleBtn = queryAllDeep('a, button, [role="button"]').find(function(el) {
                   if (!isVis(el) || el.dataset.kinoClicked) return false;
                   return /(verder met google|doorgaan met google|inloggen met google|aanmelden met google|continue with google|sign in with google)/i.test(btnText(el));
@@ -385,26 +469,26 @@ struct TvOverlayWebView: UIViewRepresentable {
                 return 'needs-password';
               }
 
-              // 6. Email-only step — start with saved email or connected Gmail!
+              // 6. Email-only step (DPG Media / VRT / Play) — fill saved email or connected Gmail and advance!
               if (emailInput && DATA.email) {
                 if (!emailInput.dataset.kinoFilled) {
                   emailInput.dataset.kinoFilled = '1';
                   setNativeVal(emailInput, DATA.email);
-                  setTimeout(function() { clickSubmit(emailInput.closest('form') || document); }, 250);
+                  setTimeout(function() { clickSubmit(emailInput.closest('form') || document); }, 280);
                   return 'filled-email';
                 }
                 return 'already-filled';
               }
 
-              // 7. Inline login wall / "Continue with email" buttons (VTM GO, VRT MAX, Play).
+              // 7. Inline login wall / "Continue with email" buttons (VTM GO, DPG Media, VRT MAX, Play, NPO).
               var hasVideo = queryAllDeep('video').some(function(v) {
                 var r = v.getBoundingClientRect();
                 return r.width > 120 && r.height > 80;
               });
-              if ((IS_AUTH_PAGE || !hasVideo) && (HAS_PASSWORD || HAS_GMAIL)) {
+              if ((IS_AUTH_PAGE || !hasVideo) && (HAS_PASSWORD || HAS_GMAIL || SIGNUP_MODE)) {
                 var emailStepBtn = queryAllDeep('a, button, [role="button"]').find(function(el) {
                   if (!isVis(el) || el.dataset.kinoClicked) return false;
-                  return /^(ga verder met e-?mail|verder met e-?mail|log ?in met e-?mail|aanmelden met e-?mail|continue with e-?mail|sign in with e-?mail)$/i.test(btnText(el));
+                  return /^(ga verder met e-?mail|verder met e-?mail|doorgaan met e-?mail|log ?in met e-?mail|aanmelden met e-?mail|continue with e-?mail|sign in with e-?mail)$/i.test(btnText(el));
                 });
                 if (emailStepBtn) {
                   emailStepBtn.dataset.kinoClicked = '1';
@@ -432,10 +516,34 @@ struct TvOverlayWebView: UIViewRepresentable {
             webView.evaluateJavaScript(script) { [weak self] result, _ in
                 guard let self, let outcome = result as? String else { return }
                 Task { @MainActor in
-                    if outcome == "needs-password" {
+                    switch outcome {
+                    case "needs-password":
                         self.state.promptSaveNetwork = network
-                    } else if outcome == "filled-both" || outcome == "filled-password" || outcome == "google-sso" {
+                        self.state.authStatusHint = nil
+                    case "cookie":
+                        self.state.authStatusHint = "Accepting cookies…"
+                    case "google-sso":
                         self.state.promptSaveNetwork = nil
+                        self.state.authStatusHint = "Signing in with Gmail…"
+                    case "filled-email", "email-step", "open-login":
+                        self.state.authStatusHint = "Auto-filling login…"
+                    case "filled-both", "filled-password":
+                        self.state.promptSaveNetwork = nil
+                        self.state.authStatusHint = "Signing in…"
+                    case "signup-open":
+                        self.state.authStatusHint = "Opening sign-up…"
+                    case "signup-filled", "signup-ready":
+                        self.state.authStatusHint = "Finish terms / verify"
+                    case "captcha":
+                        self.state.authStatusHint = "Complete CAPTCHA"
+                    case "otp":
+                        self.state.authStatusHint = "Check Gmail code"
+                    case "none":
+                        if self.state.authStatusHint != "Opening channel…" {
+                            self.state.authStatusHint = nil
+                        }
+                    default:
+                        break
                     }
                 }
             }
@@ -462,7 +570,7 @@ struct TvOverlayWebView: UIViewRepresentable {
                 "vrt.be", "vrtmax.be", "vtmgo.be", "dpgmedia.be", "dpgmedia.nl",
                 "myvtm.be", "play.tv", "goplay.be", "playmedia.be",
                 "accounts.google.com", "appleid.apple.com", "itsme.be", "itsme.services",
-                "npo.nl",
+                "npo.nl", "npostart.nl", "gigya.com", "auth0.com",
             ]
             return trustedAuthDomains.contains { host == $0 || host.hasSuffix(".\($0)") }
         }
@@ -502,24 +610,53 @@ struct TvOverlayWebView: UIViewRepresentable {
             return nil
         }
 
-        private func runAutoSelect(in webView: WKWebView, label: String) {
+        private func runAutoSelectOrPlay(in webView: WKWebView, label: String) {
             guard let encoded = try? JSONSerialization.data(withJSONObject: [label]),
                   let jsonArr = String(data: encoded, encoding: .utf8) else { return }
             let js = """
             (function() {
-              var target = \(jsonArr)[0].toLowerCase();
+              var target = \(jsonArr)[0].toLowerCase().trim();
+              function queryAllDeep(sel, root, out) {
+                out = out || [];
+                root = root || document;
+                try {
+                  root.querySelectorAll(sel).forEach(function(el) { out.push(el); });
+                  root.querySelectorAll('*').forEach(function(el) {
+                    if (el.shadowRoot) queryAllDeep(sel, el.shadowRoot, out);
+                  });
+                } catch (e) {}
+                return out;
+              }
+              function labelOf(el) {
+                return ((el.innerText || el.textContent || el.getAttribute('aria-label') || el.getAttribute('title') || '') + '').replace(/\\s+/g, ' ').trim().toLowerCase();
+              }
               var tries = 0;
               var timer = setInterval(function() {
                 tries++;
-                var els = Array.from(document.querySelectorAll('a,button,[role="button"],[role="tab"]'));
-                var hit = els.find(function(el) {
-                  var txt = ((el.innerText || el.getAttribute('aria-label') || '') + '').trim().toLowerCase();
-                  return txt === target || txt.indexOf(target) !== -1;
+                var video = queryAllDeep('video').find(function(v) {
+                  var r = v.getBoundingClientRect();
+                  return r.width > 120 && r.height > 80;
                 });
+                if (video) {
+                  video.play && video.play().catch(function(){});
+                  clearInterval(timer);
+                  return;
+                }
+                var els = queryAllDeep('a,button,[role="button"],[role="tab"],[data-testid*="channel" i]');
+                var exact = els.find(function(el) { return labelOf(el) === target; });
+                var alt = els.find(function(el) {
+                  var txt = labelOf(el);
+                  return txt && (txt.indexOf(target) === 0 || (target.length >= 4 && txt.indexOf(target) !== -1));
+                });
+                var hit = exact || alt;
                 if (hit) {
                   hit.click();
+                  setTimeout(function() {
+                    var v = queryAllDeep('video')[0];
+                    if (v && v.play) v.play().catch(function(){});
+                  }, 1200);
                   clearInterval(timer);
-                } else if (tries > 14) {
+                } else if (tries > 18) {
                   clearInterval(timer);
                 }
               }, 600);
@@ -538,7 +675,7 @@ struct TvOverlayWebView: UIViewRepresentable {
                 if (video) {
                   video.play && video.play().catch(function(){});
                   clearInterval(timer);
-                } else if (tries > 14) {
+                } else if (tries > 16) {
                   clearInterval(timer);
                 }
               }, 600);
@@ -547,4 +684,39 @@ struct TvOverlayWebView: UIViewRepresentable {
             webView.evaluateJavaScript(js, completionHandler: nil)
         }
     }
+
+    /// Runs inside every frame (including cross-origin privacy iframes like myprivacy.dpgmedia.be).
+    private static let cookieConsentJavaScript = """
+    (function() {
+      var tries = 0;
+      var timer = setInterval(function() {
+        tries++;
+        if (tries > 18) { clearInterval(timer); return; }
+        try {
+          var host = (location.hostname || '').toLowerCase();
+          var allowed = ['vrt.be','vrtmax.be','vtmgo.be','dpgmedia.be','dpgmedia.nl','play.tv','goplay.be','npo.nl','npostart.nl'];
+          var ok = allowed.some(function(d) { return host === d || host.endsWith('.' + d); });
+          if (!ok) { clearInterval(timer); return; }
+          var direct = document.querySelector('#pg-accept-btn, #onetrust-accept-btn-handler, #didomi-notice-agree-button, button[data-testid*="accept" i]');
+          if (direct && !direct.dataset.kinoClicked) {
+            direct.dataset.kinoClicked = '1';
+            direct.click();
+            clearInterval(timer);
+            return;
+          }
+          var btns = Array.from(document.querySelectorAll('button, [role="button"], a'));
+          var hit = btns.find(function(b) {
+            if (b.dataset.kinoClicked) return false;
+            var t = (b.innerText || b.textContent || b.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim();
+            return /^(alles accepteren|accepteren|akkoord|ga akkoord|accepteer en ga verder|accepteer alles|accept all|allow all|agree)$/i.test(t);
+          });
+          if (hit) {
+            hit.dataset.kinoClicked = '1';
+            hit.click();
+            clearInterval(timer);
+          }
+        } catch (e) {}
+      }, 650);
+    })();
+    """
 }

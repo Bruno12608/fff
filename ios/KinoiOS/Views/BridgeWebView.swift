@@ -91,7 +91,8 @@ struct BridgeWebView: UIViewRepresentable {
       var safeHosts = [
         'accounts.google.com', 'appleid.apple.com', 'itsme.be', 'itsme.services',
         'vrt.be', 'vrtmax.be', 'vtmgo.be', 'dpgmedia.be', 'dpgmedia.nl',
-        'myvtm.be', 'play.tv', 'goplay.be', 'playmedia.be', 'npo.nl'
+        'myvtm.be', 'play.tv', 'goplay.be', 'playmedia.be',
+        'npo.nl', 'npostart.nl', 'gigya.com', 'auth0.com'
       ];
       for (var i = 0; i < safeHosts.length; i++) {
         var h = safeHosts[i];
@@ -391,7 +392,7 @@ struct BridgeWebView: UIViewRepresentable {
                 "vrt.be", "vrtmax.be", "vtmgo.be", "dpgmedia.be", "dpgmedia.nl",
                 "myvtm.be", "play.tv", "goplay.be", "playmedia.be",
                 "accounts.google.com", "appleid.apple.com", "itsme.be", "itsme.services",
-                "npo.nl",
+                "npo.nl", "npostart.nl", "gigya.com", "auth0.com",
             ]
             return trustedHosts.contains { host == $0 || host.hasSuffix(".\($0)") }
         }
