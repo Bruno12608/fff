@@ -1,0 +1,6 @@
+{
+  "name": "Kino",
+  "description": "Your personal Apple TV-style streaming platform for movies, TV shows, and anime powered by the Anthra embedded player with synced continue watching, watchlist, and live search.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

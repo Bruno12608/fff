@@ -1,0 +1,221 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidProfileId(id) {
+      return id in ['yves', 'yves-jr', 'bruno', 'fleur', 'kyra'];
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidOptionalUrl(data, field) {
+      return !(field in data)
+        || data[field] == null
+        || (data[field] is string && data[field].size() <= 600);
+    }
+
+    function isValidBoundedStringList(lst, maxSize) {
+      return lst is list
+        && lst.size() <= maxSize
+        && (lst.size() == 0 || (lst[0] is string && lst[0].size() <= 128));
+    }
+
+    function isValidBoundedMapList(lst, maxSize) {
+      return lst is list
+        && lst.size() <= maxSize
+        && (lst.size() == 0 || lst[0] is map);
+    }
+
+    function isValidProfileState(data, userId, profileId) {
+      return data.keys().hasAll([
+          'ownerId', 'profileId', 'watchlist', 'likedKeys', 'dislikedKeys', 'reminders', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'profileId', 'watchlist', 'likedKeys', 'dislikedKeys', 'reminders', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.profileId is string && data.profileId == profileId && isValidProfileId(data.profileId)
+        && isValidBoundedMapList(data.watchlist, 100)
+        && isValidBoundedStringList(data.likedKeys, 200)
+        && isValidBoundedStringList(data.dislikedKeys, 200)
+        && isValidBoundedMapList(data.reminders, 50)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWatchProgress(data, userId, profileId) {
+      return data.keys().hasAll([
+          'ownerId', 'profileId', 'key', 'kind', 'id', 'title', 'year', 'genres',
+          'synopsis', 'tone', 'season', 'episode', 'position', 'duration',
+          'completed', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'profileId', 'key', 'kind', 'id', 'title', 'year', 'genres',
+          'synopsis', 'tone', 'posterUrl', 'backdropUrl', 'season', 'episode',
+          'episodeTitle', 'position', 'duration', 'completed', 'clientUpdatedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.profileId is string && data.profileId == profileId && isValidProfileId(data.profileId)
+        && data.key is string && data.key.size() >= 1 && data.key.size() <= 64 && data.key.matches('^[a-zA-Z0-9:_\\-]+$')
+        && data.kind in ['movie', 'tv', 'anime']
+        && data.id is number && data.id >= 1 && data.id <= 999999999
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.year is string && data.year.size() <= 12
+        && isValidBoundedStringList(data.genres, 6)
+        && data.synopsis is string && data.synopsis.size() <= 600
+        && data.tone is list && data.tone.size() == 2
+        && data.tone[0] is string && data.tone[0].size() <= 16
+        && data.tone[1] is string && data.tone[1].size() <= 16
+        && isValidOptionalUrl(data, 'posterUrl')
+        && isValidOptionalUrl(data, 'backdropUrl')
+        && (!('episodeTitle' in data) || data.episodeTitle == null || (data.episodeTitle is string && data.episodeTitle.size() <= 200))
+        && data.season is number && data.season >= 1 && data.season <= 500
+        && data.episode is number && data.episode >= 1 && data.episode <= 9999
+        && data.position is number && data.position >= 0 && data.position <= 604800
+        && data.duration is number && data.duration >= 0 && data.duration <= 604800
+        && data.completed is bool
+        && data.clientUpdatedAt is number && data.clientUpdatedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPreferences(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'accentHex', 'autoplay', 'resumeFromSaved',
+          'blockPlayerPopups', 'autoSwitchReminders', 'activeProfileId',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'accentHex', 'autoplay', 'resumeFromSaved',
+          'blockPlayerPopups', 'autoSwitchReminders', 'activeProfileId',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.accentHex is string && data.accentHex.size() == 6 && data.accentHex.matches('^[0-9A-F]{6}$')
+        && data.autoplay is bool
+        && data.resumeFromSaved is bool
+        && data.blockPlayerPopups is bool
+        && data.autoSwitchReminders is bool
+        && data.activeProfileId is string && isValidProfileId(data.activeProfileId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Household profile state (watchlist, likes, dislikes, TV reminders)
+    match /users/{userId}/profiles/{profileId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidProfileId(profileId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidProfileId(profileId)
+        && isValidProfileState(incoming(), userId, profileId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidProfileId(profileId)
+        && isValidProfileState(incoming(), userId, profileId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().profileId == existing().profileId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'watchlist', 'likedKeys', 'dislikedKeys', 'reminders', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidProfileId(profileId);
+
+      // Watch progress subcollection (one compact doc per movie or episode)
+      match /progress/{progressId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidProfileId(profileId) && isValidId(progressId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidProfileId(profileId)
+          && isValidId(progressId)
+          && isValidWatchProgress(incoming(), userId, profileId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/profiles/$(profileId))
+          && get(/databases/$(database)/documents/users/$(userId)/profiles/$(profileId)).data.ownerId == request.auth.uid;
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidProfileId(profileId)
+          && isValidId(progressId)
+          && isValidWatchProgress(incoming(), userId, profileId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().profileId == existing().profileId
+          && incoming().key == existing().key
+          && incoming().kind == existing().kind
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'year', 'genres', 'synopsis', 'tone', 'posterUrl', 'backdropUrl',
+            'season', 'episode', 'episodeTitle', 'position', 'duration',
+            'completed', 'clientUpdatedAt', 'updatedAt'
+          ])
+          && get(/databases/$(database)/documents/users/$(userId)/profiles/$(profileId)).data.ownerId == request.auth.uid;
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidProfileId(profileId) && isValidId(progressId);
+      }
+    }
+
+    // Synced playback & TV Gids auto-switch preferences
+    match /users/{userId}/settings/preferences {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserPreferences(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserPreferences(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'accentHex', 'autoplay', 'resumeFromSaved', 'blockPlayerPopups',
+          'autoSwitchReminders', 'activeProfileId', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+  }
+}

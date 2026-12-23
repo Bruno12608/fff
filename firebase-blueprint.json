@@ -1,0 +1,189 @@
+{
+  "entities": {
+    "ProfileState": {
+      "title": "ProfileState",
+      "description": "Synced household profile state for watchlist, likes, dislikes, and TV Gids reminders.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "profileId": {
+          "type": "string",
+          "enum": ["yves", "yves-jr", "bruno", "fleur", "kyra"],
+          "maxLength": 16
+        },
+        "watchlist": {
+          "type": "array",
+          "description": "Bounded list of saved MediaItem objects (max 100)."
+        },
+        "likedKeys": {
+          "type": "array",
+          "description": "Bounded list of liked item keys like movie:693134 (max 200)."
+        },
+        "dislikedKeys": {
+          "type": "array",
+          "description": "Bounded list of disliked item keys like movie:693134 (max 200)."
+        },
+        "reminders": {
+          "type": "array",
+          "description": "Bounded list of upcoming TV Gids reminders (max 50)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "profileId", "watchlist", "likedKeys", "dislikedKeys", "reminders", "createdAt", "updatedAt"]
+    },
+    "WatchProgress": {
+      "title": "WatchProgress",
+      "description": "Individual movie, TV episode, or anime playback progress record for a profile.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "profileId": {
+          "type": "string",
+          "enum": ["yves", "yves-jr", "bruno", "fleur", "kyra"],
+          "maxLength": 16
+        },
+        "key": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9:_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["movie", "tv", "anime"]
+        },
+        "id": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "year": {
+          "type": "string",
+          "maxLength": 12
+        },
+        "genres": {
+          "type": "array"
+        },
+        "synopsis": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "tone": {
+          "type": "array"
+        },
+        "posterUrl": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "backdropUrl": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "season": {
+          "type": "number"
+        },
+        "episode": {
+          "type": "number"
+        },
+        "episodeTitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "position": {
+          "type": "number"
+        },
+        "duration": {
+          "type": "number"
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "clientUpdatedAt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "profileId", "key", "kind", "id", "title", "year", "genres", "synopsis", "tone", "season", "episode", "position", "duration", "completed", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Synced playback and TV reminder preferences across devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "accentHex": {
+          "type": "string",
+          "maxLength": 6,
+          "pattern": "^[0-9A-F]{6}$"
+        },
+        "autoplay": {
+          "type": "boolean"
+        },
+        "resumeFromSaved": {
+          "type": "boolean"
+        },
+        "blockPlayerPopups": {
+          "type": "boolean"
+        },
+        "autoSwitchReminders": {
+          "type": "boolean"
+        },
+        "activeProfileId": {
+          "type": "string",
+          "enum": ["yves", "yves-jr", "bruno", "fleur", "kyra"],
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "accentHex", "autoplay", "resumeFromSaved", "blockPlayerPopups", "autoSwitchReminders", "activeProfileId", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/ProfileState" },
+      "description": "Household profile state documents owned by the authenticated user."
+    },
+    "/users/{userId}/profiles/{profileId}/progress/{progressId}": {
+      "schema": { "$ref": "#/entities/WatchProgress" },
+      "description": "Individual watch progress records nested under a household profile."
+    },
+    "/users/{userId}/settings/preferences": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "Synced playback and auto-switch preferences for the authenticated user."
+    }
+  }
+}

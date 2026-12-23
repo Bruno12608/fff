@@ -1,0 +1,37 @@
+{
+  "name": "ikbetaaljustniksnet-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "main": "node_modules/expo/AppEntry.js",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "typecheck": "tsc --noEmit",
+    "build:ios:testflight": "eas build --platform ios --profile production",
+    "submit:ios:testflight": "eas submit --platform ios --profile production",
+    "build:android:apk": "eas build --platform android --profile preview"
+  },
+  "dependencies": {
+    "@expo/vector-icons": "^14.0.4",
+    "@react-native-async-storage/async-storage": "1.23.1",
+    "expo": "~58.0.0",
+    "expo-constants": "~58.0.0",
+    "expo-haptics": "~58.0.0",
+    "expo-linear-gradient": "~58.0.0",
+    "expo-linking": "~58.0.0",
+    "expo-screen-orientation": "~58.0.0",
+    "expo-status-bar": "~58.0.0",
+    "expo-video": "~58.0.14",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "5.x",
+    "react-native-screens": "~4.x",
+    "react-native-webview": "13.x"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.2",
+    "@types/react": "^19.2.0",
+    "typescript": "^5.9.0"
+  }
+}
