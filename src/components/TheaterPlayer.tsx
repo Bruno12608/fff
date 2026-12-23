@@ -11,7 +11,6 @@ import {
   RotateCw,
   Server,
   Shield,
-  ShieldOff,
   SkipBack,
   SkipForward,
   Subtitles,
@@ -488,38 +487,13 @@ export function TheaterPlayer({
 
             <button
               type="button"
-              onClick={() => onUpdatePreferences({ blockPlayerPopups: !preferences.blockPlayerPopups })}
-              disabled={isVidFast || Boolean(desktopBridge)}
-              aria-pressed={desktopBridge ? true : !isVidFast && preferences.blockPlayerPopups}
-              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                isVidFast || desktopBridge ? 'cursor-default' : 'cursor-pointer'
-              } ${
-                desktopBridge || (!isVidFast && preferences.blockPlayerPopups)
-                  ? 'bg-emerald-500/15 border border-emerald-400/35 text-emerald-200'
-                  : 'bg-white/[0.06] hover:bg-white/[0.14] text-[#A1A8B6]'
-              }`}
-              title={
-                desktopBridge
-                  ? 'Popups & ad networks blocked natively by IkBetaalJustNiksNET Desktop'
-                  : isVidFast
-                    ? 'VidFast requires an unsandboxed player iframe; use IkBetaalJustNiksNET Desktop or uBlock Origin for ad blocking'
-                    : 'Blocks new ad windows and top-tab redirects from the Anthra iframe'
-              }
+              disabled
+              aria-pressed={true}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-default bg-emerald-500/15 border border-emerald-400/35 text-emerald-200"
+              title="All external ad tabs, popups, and top-level redirects are permanently blocked"
             >
-              {desktopBridge || (!isVidFast && preferences.blockPlayerPopups) ? (
-                <Shield className="w-3.5 h-3.5" aria-hidden="true" />
-              ) : (
-                <ShieldOff className="w-3.5 h-3.5" aria-hidden="true" />
-              )}
-              <span className="hidden sm:inline">
-                {desktopBridge
-                  ? 'Native shield'
-                  : isVidFast
-                    ? 'Unsandboxed'
-                    : preferences.blockPlayerPopups
-                      ? 'Popups blocked'
-                      : 'Popups allowed'}
-              </span>
+              <Shield className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Ad tabs blocked</span>
             </button>
 
             <button
@@ -641,18 +615,14 @@ export function TheaterPlayer({
 
           <div className="relative w-full aspect-video rounded-2xl overflow-hidden bg-black border border-white/[0.08]">
             <iframe
-              key={`${activeProvider}-${embedUrl}-${reloadNonce}-${!isVidFast && preferences.blockPlayerPopups ? 'shield' : 'open'}`}
+              key={`${activeProvider}-${embedUrl}-${reloadNonce}-shield`}
               ref={iframeRef}
               src={embedUrl}
               title={`IkBetaalJustNiksNET player — ${item.title}`}
               allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
               allowFullScreen
               referrerPolicy="strict-origin-when-cross-origin"
-              sandbox={
-                !isVidFast && preferences.blockPlayerPopups
-                  ? 'allow-scripts allow-same-origin allow-presentation'
-                  : undefined
-              }
+              sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
               onLoad={() => {
                 if (isVidFast) {
                   requestVidFastServers(iframeRef.current);
@@ -889,15 +859,10 @@ export function TheaterPlayer({
                     Autoplay
                   </label>
                   <div className="h-4 w-px bg-white/10" aria-hidden="true" />
-                  <label className="text-xs text-[#A1A8B6] flex items-center gap-2 cursor-pointer whitespace-nowrap">
-                    <input
-                      type="checkbox"
-                      checked={preferences.blockPlayerPopups}
-                      onChange={(e) => onUpdatePreferences({ blockPlayerPopups: e.target.checked })}
-                      className="accent-[#F5F6F8]"
-                    />
-                    Block popups
-                  </label>
+                  <span className="text-xs text-emerald-300 flex items-center gap-1.5 whitespace-nowrap">
+                    <Shield className="w-3.5 h-3.5" aria-hidden="true" />
+                    Ad tabs blocked
+                  </span>
                   <div className="h-4 w-px bg-white/10" aria-hidden="true" />
                   <input
                     type="text"

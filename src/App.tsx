@@ -17,6 +17,7 @@ import { MyListView } from '@/src/components/MyListView';
 import { PersonModal } from '@/src/components/PersonModal';
 import { ProfileIntroAnimation } from '@/src/components/ProfileIntroAnimation';
 import { ProfilePickerModal } from '@/src/components/ProfileSwitcher';
+import { GmailCodesModal } from '@/src/components/GmailCodesModal';
 import { SearchOverlay } from '@/src/components/SearchOverlay';
 import { SportsDirectoryPlayer } from '@/src/components/SportsDirectoryPlayer';
 import { SportsDirectoryView } from '@/src/components/SportsDirectoryView';
@@ -34,6 +35,7 @@ import {
   itemKey,
 } from '@/src/data/catalog';
 import { getProfileById } from '@/src/data/profiles';
+import { useIphoneLayout } from '@/src/hooks/useIphoneLayout';
 import { useLibrary } from '@/src/hooks/useLibrary';
 import {
   fetchAppConfig,
@@ -86,6 +88,8 @@ export default function App() {
   const [matchTonightOpen, setMatchTonightOpen] = useState(false);
   const [playback, setPlayback] = useState<ActivePlayback | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [gmailOpen, setGmailOpen] = useState(false);
+  useIphoneLayout();
   const [tmdbConfigured, setTmdbConfigured] = useState(false);
   const [remoteRecs, setRemoteRecs] = useState<MediaItem[]>([]);
   const [remoteDiscoveryPool, setRemoteDiscoveryPool] = useState<MediaItem[]>([]);
@@ -559,6 +563,12 @@ export default function App() {
           else bridge?.closeTvView();
           setSearchOpen(true);
         }}
+        onOpenGmail={() => {
+          const bridge = getKinoDesktop();
+          if (bridge?.hideTvView) void bridge.hideTvView();
+          else bridge?.closeTvView();
+          setGmailOpen(true);
+        }}
         solid={desktopTvState.open}
         desktopTvState={desktopTvState}
         onDesktopTvAction={handleDesktopTvAction}
@@ -697,6 +707,7 @@ export default function App() {
             }}
             reminders={reminders}
             onToggleReminder={toggleReminder}
+            onOpenGmail={() => setGmailOpen(true)}
             activeProfileName={activeProfile.name}
             tasteGenres={tasteSummary.topGenres}
             onMinimizeTv={(ch) =>
@@ -911,6 +922,8 @@ export default function App() {
         onSelect={setSelectedItem}
         onPlay={handlePlay}
       />
+
+      <GmailCodesModal open={gmailOpen} onClose={() => setGmailOpen(false)} />
 
       {playback && (
         <TheaterPlayer

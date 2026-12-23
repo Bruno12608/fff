@@ -499,6 +499,64 @@
   display: none;
 }
 
+/* Per-iPhone-model adaptive layout (applied automatically by useIphoneLayout) */
+html[data-device="iphone"] {
+  --kino-pad-x: 16px;
+  --kino-safe-top: env(safe-area-inset-top, 0px);
+  --kino-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --kino-header-h: 56px;
+  --kino-home-top: calc(env(safe-area-inset-top, 0px) + 112px);
+}
+
+html[data-device="iphone"][data-iphone-class="compact"] {
+  --kino-pad-x: 12px;
+  --kino-header-h: 52px;
+  --kino-home-top: calc(env(safe-area-inset-top, 0px) + 104px);
+}
+
+html[data-device="iphone"][data-iphone-class="standard"] {
+  --kino-pad-x: 16px;
+  --kino-header-h: 56px;
+  --kino-home-top: calc(env(safe-area-inset-top, 0px) + 112px);
+}
+
+html[data-device="iphone"][data-iphone-class="pro"] {
+  --kino-pad-x: 18px;
+  --kino-header-h: 58px;
+  --kino-home-top: calc(env(safe-area-inset-top, 0px) + 118px);
+}
+
+html[data-device="iphone"][data-iphone-class="max"] {
+  --kino-pad-x: 20px;
+  --kino-header-h: 60px;
+  --kino-home-top: calc(env(safe-area-inset-top, 0px) + 122px);
+}
+
+html[data-device="iphone"] body {
+  padding-bottom: var(--kino-safe-bottom);
+  -webkit-tap-highlight-color: transparent;
+}
+
+html[data-device="iphone"] header.kino-glass-bar,
+html[data-device="iphone"] header {
+  padding-top: var(--kino-safe-top);
+}
+
+html[data-device="iphone"] .kino-iphone-home {
+  padding-left: var(--kino-pad-x);
+  padding-right: var(--kino-pad-x);
+  padding-top: var(--kino-home-top);
+  padding-bottom: calc(4.5rem + var(--kino-safe-bottom));
+}
+
+html[data-device="iphone"][data-iphone-class="compact"] .kino-iphone-home h1 {
+  font-size: 1.75rem;
+}
+
+html[data-device="iphone"][data-iphone-class="max"] .kino-iphone-home h1 {
+  font-size: 2.15rem;
+}
+
 .text-balance {
   text-wrap: balance;
 }

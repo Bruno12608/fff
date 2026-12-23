@@ -6,13 +6,13 @@ import {
   ExternalLink,
   KeyRound,
   LayoutGrid,
+  Mail,
   Monitor,
   PictureInPicture2,
   Play,
   Plus,
   RotateCw,
   Shield,
-  ShieldOff,
   Star,
   Trash2,
   Tv,
@@ -45,6 +45,7 @@ interface TvViewProps {
   onMinimizeTv?: (channel: { name: string; subtitle: string; url: string }) => void;
   reopenChannel?: { name: string; subtitle: string; url: string } | null;
   onReopenHandled?: () => void;
+  onOpenGmail?: () => void;
 }
 
 const CUSTOM_STREAMS_KEY = 'kino.custom.streams.v1';
@@ -72,6 +73,7 @@ export function TvView({
   onMinimizeTv,
   reopenChannel,
   onReopenHandled,
+  onOpenGmail,
 }: TvViewProps) {
   const [tvTab, setTvTab] = useState<'channels' | 'gids' | 'apps'>('gids');
   const [groupFilter, setGroupFilter] = useState<'All' | TvChannel['group']>('All');
@@ -86,7 +88,6 @@ export function TvView({
     logoPlate?: 'dark' | 'light';
   } | null>(null);
   const [tvIframeReloadNonce, setTvIframeReloadNonce] = useState(0);
-  const [tvBlockPopups, setTvBlockPopups] = useState(false);
 
   const [customStreams, setCustomStreams] = useState<CustomStream[]>(() => {
     try {
@@ -693,7 +694,7 @@ export function TvView({
 
         {tvTab === 'gids' && (
           <TvGids
-            onOpenChannel={(ch) => handleOpenDesktopService(ch)}
+            onOpenChannel={(ch) => handleOpenDesktopService({ ...ch, autoPlay: true })}
             reminders={reminders}
             onToggleReminder={onToggleReminder}
             hasDesktopBridge={Boolean(desktopBridge)}
@@ -1128,6 +1129,16 @@ export function TvView({
                       )}
                     </div>
                   ))}
+                  {onOpenGmail && (
+                    <button
+                      type="button"
+                      onClick={onOpenGmail}
+                      className="kino-btn-glass inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium cursor-pointer whitespace-nowrap"
+                    >
+                      <Mail className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Gmail Codes</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -1474,30 +1485,13 @@ export function TvView({
               <div className="flex items-center gap-2 shrink-0">
                 {activeChannel.mode === 'iframe' && (
                   <>
-                    <button
-                      type="button"
-                      onClick={() => setTvBlockPopups((v) => !v)}
-                      aria-pressed={tvBlockPopups}
-                      title={
-                        tvBlockPopups
-                          ? 'Ad popups, new tabs & redirects are blocked (toggle off if login/player refuses to load)'
-                          : 'Popup blocker is off — click to block ad tabs & redirects'
-                      }
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        tvBlockPopups
-                          ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
-                          : 'bg-white/[0.06] border-white/[0.1] text-[#A1A8B6]'
-                      }`}
+                    <span
+                      title="Ad popups, new tabs & redirects are permanently blocked"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border whitespace-nowrap shrink-0 bg-emerald-500/15 border-emerald-400/35 text-emerald-200"
                     >
-                      {tvBlockPopups ? (
-                        <Shield className="w-3.5 h-3.5" aria-hidden="true" />
-                      ) : (
-                        <ShieldOff className="w-3.5 h-3.5" aria-hidden="true" />
-                      )}
-                      <span className="hidden sm:inline">
-                        {tvBlockPopups ? 'Popups blocked' : 'Popups allowed'}
-                      </span>
-                    </button>
+                      <Shield className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span className="hidden sm:inline">Ad tabs blocked</span>
+                    </span>
                     <button
                       type="button"
                       onClick={() => setTvIframeReloadNonce((n) => n + 1)}
@@ -1552,17 +1546,13 @@ export function TvView({
               {activeChannel.mode === 'iframe' ? (
                 <div className="w-full h-full min-h-[60vh] max-w-[1600px] rounded-2xl overflow-hidden bg-[#0B0C10] border border-white/[0.08]">
                   <iframe
-                    key={`${activeChannel.url}-${tvIframeReloadNonce}-${tvBlockPopups ? 'shield' : 'open'}`}
+                    key={`${activeChannel.url}-${tvIframeReloadNonce}-shield`}
                     src={activeChannel.url}
                     title={activeChannel.name}
                     allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
                     allowFullScreen
                     referrerPolicy="strict-origin-when-cross-origin"
-                    sandbox={
-                      tvBlockPopups
-                        ? 'allow-scripts allow-same-origin allow-forms allow-presentation'
-                        : undefined
-                    }
+                    sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
                     className="w-full h-full border-0 bg-[#0B0C10]"
                   />
                 </div>

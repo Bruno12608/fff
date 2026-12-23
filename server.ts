@@ -1410,7 +1410,7 @@ const EPG_CHANNEL_SPECS: EpgChannelSpec[] = [
     network: 'VRT MAX',
     monogram: '1',
     tone: ['#15252D', '#070C0F'],
-    liveUrl: 'https://www.vrt.be/vrtmax/kijk/',
+    liveUrl: 'https://www.vrt.be/vrtmax/livestream/video/vrt1/',
     autoSelect: 'VRT 1',
   },
   {
@@ -1420,7 +1420,7 @@ const EPG_CHANNEL_SPECS: EpgChannelSpec[] = [
     network: 'VRT MAX',
     monogram: 'C',
     tone: ['#1E222E', '#090A0F'],
-    liveUrl: 'https://www.vrt.be/vrtmax/kijk/',
+    liveUrl: 'https://www.vrt.be/vrtmax/livestream/video/vrt-canvas/',
     autoSelect: 'VRT CANVAS',
   },
   {
@@ -1430,7 +1430,7 @@ const EPG_CHANNEL_SPECS: EpgChannelSpec[] = [
     network: 'VRT MAX',
     monogram: 'K',
     tone: ['#262314', '#0B0A06'],
-    liveUrl: 'https://www.vrt.be/vrtmax/kijk/',
+    liveUrl: 'https://www.vrt.be/vrtmax/livestream/video/ketnet/',
     autoSelect: 'Ketnet',
   },
   {

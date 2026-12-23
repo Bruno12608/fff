@@ -20,6 +20,7 @@ final class TvBrowserState: ObservableObject {
 
     // Main app web view state
     @Published var mainReloadNonce: Int = 0
+    @Published var mainIsLoading: Bool = true
     @Published var mainLoadError: String?
     @Published var showSettings: Bool = false
 
@@ -51,6 +52,9 @@ final class TvBrowserState: ObservableObject {
         self.serverURLString = (savedURL?.isEmpty == false ? savedURL! : Self.defaultServerURL)
         let savedHosts = UserDefaults.standard.stringArray(forKey: Self.desktopHostsKey) ?? []
         self.desktopUserAgentHosts = Set(savedHosts.map { $0.lowercased() })
+        if UserDefaults.standard.object(forKey: Self.autoFillEnabledKey) != nil {
+            self.autoFillEnabled = UserDefaults.standard.bool(forKey: Self.autoFillEnabledKey)
+        }
     }
 
     var resolvedServerURL: URL? {
@@ -137,32 +141,139 @@ final class TvBrowserState: ObservableObject {
         onStateChange?(payload)
     }
 
-    func fetchSessionStatus() async -> [String: Bool] {
-        let cookies = await WKWebsiteDataStore.default().httpCookieStore.allCookies()
-        let activeHosts = Set(cookies.compactMap { cookie -> String? in
-            if let expires = cookie.expiresDate, expires < Date() { return nil }
-            return cookie.domain.lowercased()
-        })
-        let hasDomain: ([String]) -> Bool = { suffixes in
-            activeHosts.contains { domain in
-                suffixes.contains { domain == $0 || domain.hasSuffix($0) }
+    static let broadcasterDomains: [String: [String]] = [
+        "vrt": ["vrt.be", "vrtmax.be"],
+        "vtm": ["vtmgo.be", "dpgmedia.be", "dpgmedia.nl", "myvtm.be"],
+        "play": ["play.tv", "goplay.be", "playmedia.be"],
+    ]
+
+    private static let autoFillEnabledKey = "kino.ios.autoFillEnabled"
+    @Published var autoFillEnabled: Bool = true {
+        didSet {
+            UserDefaults.standard.set(autoFillEnabled, forKey: Self.autoFillEnabledKey)
+        }
+    }
+    @Published var vaultVersion: Int = 0
+    private var autoFillAttempts: [String: Date] = [:]
+
+    func matchBroadcaster(for url: URL) -> String? {
+        guard url.scheme?.lowercased() == "https",
+              let host = url.host?.lowercased() else {
+            return nil
+        }
+        for (network, domains) in Self.broadcasterDomains {
+            if domains.contains(where: { host == $0 || host.hasSuffix(".\($0)") }) {
+                return network
             }
         }
+        return nil
+    }
+
+    func isLoginOrAuthURL(_ url: URL) -> Bool {
+        let host = url.host?.lowercased() ?? ""
+        let path = url.path.lowercased()
+        let query = url.query?.lowercased() ?? ""
+        if host.hasPrefix("login.") || host.hasPrefix("auth.") || host.hasPrefix("id.") || host.hasPrefix("connect.") {
+            return true
+        }
+        let tokens = ["login", "signin", "sign-in", "inloggen", "aanmelden", "authorize", "oauth", "account", "sso"]
+        return tokens.contains { path.contains($0) || query.contains($0) }
+    }
+
+    func canAttemptAutoFill(network: String, step: String, cooldown: TimeInterval = 60) -> Bool {
+        guard let last = autoFillAttempts["\(network):\(step)"] else { return true }
+        return Date().timeIntervalSince(last) > cooldown
+    }
+
+    func recordAutoFillAttempt(network: String, step: String) {
+        autoFillAttempts["\(network):\(step)"] = Date()
+    }
+
+    func resetAutoFillCooldowns(for network: String? = nil) {
+        if let network {
+            let key = network.lowercased()
+            autoFillAttempts.removeValue(forKey: "\(key):email")
+            autoFillAttempts.removeValue(forKey: "\(key):password")
+        } else {
+            autoFillAttempts.removeAll()
+        }
+    }
+
+    func fetchSessionStatus() async -> [String: Bool] {
+        let cookies = await WKWebsiteDataStore.default().httpCookieStore.allCookies()
+        let ignoredPrefixes = ["optanon", "onetrust", "didomi", "_ga", "_gid", "_fbp", "_clck", "_clsk", "__cf"]
+        let authTokens = ["auth", "token", "session", "sid", "sso", "id_token", "refresh", "gig_", "jwt", "login", "profile"]
+        let now = Date()
+
+        let hasAuthCookie: ([String]) -> Bool = { suffixes in
+            cookies.contains { cookie in
+                if let expires = cookie.expiresDate, expires < now { return false }
+                let domain = cookie.domain.lowercased()
+                guard suffixes.contains(where: { domain == $0 || domain == ".\($0)" || domain.hasSuffix(".\($0)") }) else {
+                    return false
+                }
+                let name = cookie.name.lowercased()
+                if ignoredPrefixes.contains(where: { name.hasPrefix($0) }) { return false }
+                return cookie.isHTTPOnly || authTokens.contains(where: { name.contains($0) })
+            }
+        }
+
         return [
-            "vrt": hasDomain(["vrt.be", ".vrt.be"]),
-            "vtm": hasDomain(["vtmgo.be", ".vtmgo.be", "dpgmedia.be", ".dpgmedia.be"]),
-            "play": hasDomain(["play.tv", ".play.tv", "goplay.be", ".goplay.be"]),
+            "vrt": hasAuthCookie(Self.broadcasterDomains["vrt"] ?? []),
+            "vtm": hasAuthCookie(Self.broadcasterDomains["vtm"] ?? []),
+            "play": hasAuthCookie(Self.broadcasterDomains["play"] ?? []),
         ]
     }
 
-    func clearSession(for network: String) async {
-        let matchSuffixes: [String]
-        switch network {
-        case "vrt": matchSuffixes = ["vrt.be"]
-        case "vtm": matchSuffixes = ["vtmgo.be", "dpgmedia.be"]
-        case "play": matchSuffixes = ["play.tv", "goplay.be"]
-        default: return
+    func fetchVaultStatus() async -> [String: Any] {
+        let sessions = await fetchSessionStatus()
+        var status: [String: Any] = ["encryptionAvailable": true]
+        for net in KeychainVault.supportedNetworks {
+            let saved = KeychainVault.load(network: net)
+            var entry: [String: Any] = [
+                "saved": saved != nil,
+                "sessionActive": sessions[net] ?? false,
+            ]
+            if let email = saved?.email, let masked = KeychainVault.maskEmail(email) {
+                entry["emailHint"] = masked
+            } else {
+                entry["emailHint"] = NSNull()
+            }
+            status[net] = entry
         }
+        return status
+    }
+
+    func saveCredential(network: String, email: String, password: String) -> [String: Any] {
+        let key = network.lowercased()
+        let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard KeychainVault.isSupportedNetwork(key) else {
+            return ["ok": false, "error": "Unsupported broadcaster network."]
+        }
+        guard !cleanEmail.isEmpty, !password.isEmpty else {
+            return ["ok": false, "error": "Enter both email and password."]
+        }
+        guard KeychainVault.save(network: key, email: cleanEmail, password: password) else {
+            return ["ok": false, "error": "Could not save credentials to iOS Keychain."]
+        }
+        resetAutoFillCooldowns(for: key)
+        vaultVersion += 1
+        return [
+            "ok": true,
+            "emailHint": KeychainVault.maskEmail(cleanEmail) as Any,
+        ]
+    }
+
+    func deleteCredential(network: String) {
+        let key = network.lowercased()
+        KeychainVault.delete(network: key)
+        resetAutoFillCooldowns(for: key)
+        vaultVersion += 1
+    }
+
+    func clearSession(for network: String) async {
+        let matchSuffixes = Self.broadcasterDomains[network.lowercased()] ?? []
+        guard !matchSuffixes.isEmpty else { return }
         let store = WKWebsiteDataStore.default()
         let records = await store.dataRecords(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes())
         let targets = records.filter { record in
@@ -170,6 +281,7 @@ final class TvBrowserState: ObservableObject {
             return matchSuffixes.contains { name == $0 || name.hasSuffix(".\($0)") }
         }
         await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), for: targets)
+        resetAutoFillCooldowns(for: network)
         emitStateToJS()
     }
 }

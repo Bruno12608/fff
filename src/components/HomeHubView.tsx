@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Play, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { ChannelLogo } from '@/src/components/ChannelLogo';
+import { IphoneAirPlayButton } from '@/src/components/IphoneAirPlayButton';
 import { MediaImage } from '@/src/components/MediaImage';
 import { BlurVignette, BlurVignetteOverlay } from '@/src/components/ui/blur-vignette';
 import { SectionReveal } from '@/src/components/ui/section-reveal';
@@ -14,6 +15,7 @@ import {
   LIVE_TV_CHANNELS,
   resolveTvLogo,
 } from '@/src/data/tvChannels';
+import { useIphoneLayout } from '@/src/hooks/useIphoneLayout';
 import type { EveryoneWatchingEntry } from '@/src/hooks/useLibrary';
 import { fetchSportsDirectory } from '@/src/lib/api';
 import { getKinoDesktop } from '@/src/lib/desktop';
@@ -176,6 +178,7 @@ export function HomeHubView({
   const [mediaPaused, setMediaPaused] = useState(false);
   const prefersReducedMotion = useReducedMotion();
   const desktopBridge = getKinoDesktop();
+  const iphone = useIphoneLayout();
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000);
@@ -395,7 +398,17 @@ export function HomeHubView({
   const secondaryTv = recentTv.slice(1, 4);
 
   return (
-    <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-24 md:pt-28 pb-16 space-y-8">
+    <div className="kino-iphone-home max-w-[1440px] mx-auto px-5 md:px-10 pt-24 md:pt-28 pb-16 space-y-8">
+      {/* Big animated AirPlay shortcut — shown exclusively on iPhone */}
+      {iphone.isIphone && (
+        <SectionReveal immediate>
+          <IphoneAirPlayButton
+            modelLabel={iphone.modelLabel}
+            onOpenLiveTv={() => onNavigate('tv')}
+          />
+        </SectionReveal>
+      )}
+
       {/* Compact TV-box summary header */}
       <SectionReveal immediate>
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/[0.08] pb-6">

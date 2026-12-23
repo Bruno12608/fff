@@ -472,20 +472,17 @@ export function MyListView({
         </div>
 
         <div className="p-6 rounded-2xl bg-[#111319] border border-white/[0.08] space-y-6">
-          <label className="flex items-start justify-between gap-4 cursor-pointer">
+          <div className="flex items-start justify-between gap-4">
             <div className="space-y-1">
-              <p className="text-sm font-medium text-[#F5F6F8]">Block player popups</p>
+              <p className="text-sm font-medium text-[#F5F6F8]">Ad-tab &amp; popup blocking</p>
               <p className="text-xs text-[#8A93A2] leading-relaxed">
-                On by default. Sandboxes the player iframe without popup or redirect permissions so clicking Play cannot open new ad windows or hijack your tab. If Anthra refuses to play while blocked, use the Popups toggle in the player bar.
+                Always on for movies, TV shows, live TV, and sports streams. Embedded players run in a strict sandbox without popup or redirect permissions so clicking Play cannot open external ad tabs.
               </p>
             </div>
-            <input
-              type="checkbox"
-              checked={preferences.blockPlayerPopups}
-              onChange={(e) => onUpdatePreferences({ blockPlayerPopups: e.target.checked })}
-              className="w-4 h-4 mt-1 accent-[#F5F6F8] shrink-0 cursor-pointer"
-            />
-          </label>
+            <span className="inline-flex items-center px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 text-[11px] font-semibold whitespace-nowrap shrink-0 mt-0.5">
+              Always on
+            </span>
+          </div>
 
           <div className="h-px bg-white/[0.06]" aria-hidden="true" />
 

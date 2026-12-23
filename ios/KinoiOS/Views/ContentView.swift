@@ -11,6 +11,25 @@ struct ContentView: View {
             BridgeWebView()
                 .ignoresSafeArea()
 
+            if state.mainIsLoading && state.mainLoadError == nil {
+                VStack(spacing: 16) {
+                    ProgressView()
+                        .tint(.white)
+                        .scaleEffect(1.25)
+                    Text("Loading Kino…")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.8))
+                    Button("Server URL") {
+                        state.showSettings = true
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.75))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .background(Color.white.opacity(0.1), in: Capsule())
+                }
+            }
+
             if let loadError = state.mainLoadError {
                 offlineBanner(message: loadError)
             }
@@ -201,11 +220,20 @@ private struct TvOverlayContainer: View {
                     }
                 }
 
+                Button {
+                    state.autoFillEnabled.toggle()
+                } label: {
+                    Label(
+                        state.autoFillEnabled ? "Auto-Fill Logins: On" : "Auto-Fill Logins: Off",
+                        systemImage: state.autoFillEnabled ? "key.fill" : "key"
+                    )
+                }
+
                 Divider()
                 Button {
                     state.showSettings = true
                 } label: {
-                    Label("Kino Server URL", systemImage: "gearshape")
+                    Label("Server URL & Logins", systemImage: "gearshape")
                 }
             } label: {
                 Image(systemName: "ellipsis.circle")
@@ -228,6 +256,16 @@ private struct ServerSettingsSheet: View {
     @EnvironmentObject private var state: TvBrowserState
     @Environment(\.dismiss) private var dismiss
     @State private var draftURL: String = ""
+    @State private var editingNetwork: String?
+    @State private var draftEmail: String = ""
+    @State private var draftPassword: String = ""
+    @State private var saveError: String?
+
+    private let networks: [(id: String, label: String)] = [
+        ("vtm", "VTM GO"),
+        ("vrt", "VRT MAX"),
+        ("play", "Play"),
+    ]
 
     var body: some View {
         NavigationStack {
@@ -237,15 +275,103 @@ private struct ServerSettingsSheet: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
-                }
-                Section {
                     Button("Reset to Default") {
                         draftURL = TvBrowserState.defaultServerURL
                     }
+                }
+
+                Section {
+                    Toggle("Auto-Fill Broadcaster Logins", isOn: $state.autoFillEnabled)
+                    ForEach(networks, id: \.id) { net in
+                        let saved = KeychainVault.load(network: net.id)
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(net.label)
+                                    .font(.body.weight(.medium))
+                                if let saved, let hint = KeychainVault.maskEmail(saved.email) {
+                                    Text("Saved (\(hint))")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                } else {
+                                    Text("Not saved")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            if saved != nil {
+                                Button("Remove", role: .destructive) {
+                                    state.deleteCredential(network: net.id)
+                                    if editingNetwork == net.id {
+                                        editingNetwork = nil
+                                        draftEmail = ""
+                                        draftPassword = ""
+                                    }
+                                }
+                                .buttonStyle(.borderless)
+                            }
+                            Button(saved != nil ? "Edit" : "Add") {
+                                editingNetwork = net.id
+                                draftEmail = saved?.email ?? ""
+                                draftPassword = ""
+                                saveError = nil
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    }
+
+                    if let editing = editingNetwork,
+                       let label = networks.first(where: { $0.id == editing })?.label {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("\(label) Login")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            TextField("Email address", text: $draftEmail)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .keyboardType(.emailAddress)
+                            SecureField("Password (stored in iOS Keychain)", text: $draftPassword)
+                            if let saveError {
+                                Text(saveError)
+                                    .font(.caption)
+                                    .foregroundStyle(.red)
+                            }
+                            HStack {
+                                Button("Cancel") {
+                                    editingNetwork = nil
+                                    draftEmail = ""
+                                    draftPassword = ""
+                                    saveError = nil
+                                }
+                                .buttonStyle(.bordered)
+                                Spacer()
+                                Button("Save Login") {
+                                    let res = state.saveCredential(
+                                        network: editing,
+                                        email: draftEmail,
+                                        password: draftPassword
+                                    )
+                                    if (res["ok"] as? Bool) == true {
+                                        editingNetwork = nil
+                                        draftEmail = ""
+                                        draftPassword = ""
+                                        saveError = nil
+                                    } else {
+                                        saveError = (res["error"] as? String) ?? "Could not save login."
+                                    }
+                                }
+                                .buttonStyle(.borderedProminent)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                } header: {
+                    Text("Saved Logins (iOS Keychain)")
                 } footer: {
-                    Text("Point this to your published Kino URL or local network server while testing.")
+                    Text("Stored only inside your iPhone’s encrypted Keychain—never sent to any server. Automatically fills matching HTTPS broadcaster login pages when your session expires.")
                 }
             }
+            .id(state.vaultVersion)
             .navigationTitle("Kino iOS")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

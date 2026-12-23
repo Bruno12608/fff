@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ExternalLink,
+  Mail,
   Maximize,
   Maximize2,
   Minimize,
@@ -25,6 +26,7 @@ interface TopBarProps {
   activeSection: NavSection;
   onSelectSection: (section: NavSection) => void;
   onOpenSearch: () => void;
+  onOpenGmail?: () => void;
   solid?: boolean;
   desktopTvState?: DesktopTvState;
   onDesktopTvAction?: (
@@ -37,7 +39,6 @@ const NAV_ITEMS: Array<{ id: NavSection; label: string }> = [
   { id: 'movies-tv', label: 'Movies & TV Shows' },
   { id: 'sports', label: 'Sports' },
   { id: 'tv', label: 'TV' },
-  { id: 'browser', label: 'Browser' },
   { id: 'mylist', label: 'My List' },
 ];
 
@@ -45,6 +46,7 @@ export function TopBar({
   activeSection,
   onSelectSection,
   onOpenSearch,
+  onOpenGmail,
   solid = false,
   desktopTvState,
   onDesktopTvAction,
@@ -227,6 +229,19 @@ export function TopBar({
                 <span>Close TV</span>
               </button>
             </div>
+          )}
+
+          {onOpenGmail && (
+            <button
+              type="button"
+              onClick={onOpenGmail}
+              aria-label="Open Gmail codes and confirmations"
+              title="Gmail verification codes & sign-up links"
+              className="kino-btn-glass h-9 px-3 rounded-full inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Mail className="w-3.5 h-3.5 text-[#D6DCE6]" aria-hidden="true" />
+              <span className="hidden sm:inline">Mail</span>
+            </button>
           )}
 
           <ShineButton

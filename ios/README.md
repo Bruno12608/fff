@@ -7,7 +7,8 @@ This folder contains a lightweight native **SwiftUI** iPhone wrapper that runs y
 1. `BridgeWebView` loads your hosted Kino web app and injects the same `window.kinoDesktop` bridge used by the Electron desktop app (`platform: "ios"`).
 2. Tapping any **VTM GO**, **VRT MAX**, or **Play** channel (or any blocked stream) automatically opens `TvOverlayWebView` as a full-screen top-level view with a compact **Back to Kino** toolbar.
 3. Both views share `WKWebsiteDataStore.default()`, so broadcaster logins and cookies stay saved on your iPhone across launches.
-4. Inside the top-right **`⋯` menu**, you can toggle **Request Desktop Website** (saved per broadcaster) if a site tries to redirect mobile visitors to the App Store app, hide the top bar for edge-to-edge video, reload, or open in Safari as a fallback.
+4. Broadcaster credentials you save are stored exclusively in the encrypted **iOS Keychain** (`Models/KeychainVault.swift`)—never in plaintext files or on any server—and auto-fill VTM GO, VRT MAX, and Play HTTPS login forms automatically (with a 60-second cooldown and CAPTCHA guard to avoid account lockouts).
+5. Inside the top-right **`⋯` menu**, you can toggle **Request Desktop Website** (saved per broadcaster) if a site tries to redirect mobile visitors to the App Store app, toggle **Auto-Fill Logins**, hide the top bar for edge-to-edge video, reload, or open **Server URL & Logins**.
 
 ## Install on Your iPhone (Xcode on Mac)
 
@@ -18,7 +19,7 @@ This folder contains a lightweight native **SwiftUI** iPhone wrapper that runs y
    - Language: **Swift**
    - Minimum Deployment: **iOS 17.0**
 3. Delete the auto-generated `ContentView.swift` and `KinoiOSApp.swift` inside the new project.
-4. Drag `KinoiOS/KinoiOSApp.swift`, `KinoiOS/Models/`, and `KinoiOS/Views/` into your Xcode project navigator (check **Copy items if needed** and your `KinoiOS` target).
+4. Drag `KinoiOS/KinoiOSApp.swift`, `KinoiOS/Models/` (including `KeychainVault.swift` and `TvBrowserState.swift`), and `KinoiOS/Views/` into your Xcode project navigator (check **Copy items if needed** and your `KinoiOS` target).
    - **Note:** Modern Xcode projects generate `Info.plist` automatically, so do **not** drag `KinoiOS/Info.plist` in as a conflicting plist file. Instead, under your target's **Info** / **Signing & Capabilities** tabs:
      - Enable portrait + landscape orientations under **General → Deployment Info**.
      - *(Optional)* Add **Background Modes → Audio, AirPlay, and Picture in Picture** so live radio/TV continues cleanly when switching apps.

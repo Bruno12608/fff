@@ -7,7 +7,6 @@ import {
   Plus,
   RotateCw,
   Shield,
-  ShieldOff,
   Tv,
   Volume2,
   VolumeX,
@@ -68,8 +67,7 @@ export function SportsPlayer({
   const [reloadNonce, setReloadNonce] = useState(0);
   const [selectedSourceIdx, setSelectedSourceIdx] = useState(0);
   const [muted, setMuted] = useState(false);
-  const [blockPopups, setBlockPopups] = useState(false);
-  const useSandbox = Boolean(blockPopups && !desktopBridge);
+  const useSandbox = !desktopBridge;
   const [isNestedFrame] = useState<boolean>(() => detectNestedFrame());
   const [showDirectForm, setShowDirectForm] = useState(false);
   const [directUrl, setDirectUrl] = useState('');
@@ -289,36 +287,13 @@ export function SportsPlayer({
             {!customStream && (
               <button
                 type="button"
-                onClick={() => setBlockPopups((v) => !v)}
-                disabled={Boolean(desktopBridge)}
-                aria-pressed={blockPopups || Boolean(desktopBridge)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border transition-colors ${
-                  desktopBridge ? 'cursor-default' : 'cursor-pointer hover:bg-white/[0.12]'
-                } ${
-                  blockPopups || desktopBridge
-                    ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
-                    : 'bg-white/[0.06] border-white/[0.1] text-[#A1A8B6]'
-                }`}
-                title={
-                  desktopBridge
-                    ? 'Popups & redirects blocked natively by IkBetaalJustNiksNET Desktop'
-                    : blockPopups
-                      ? 'Ad popups, new tabs & redirects are blocked (click to turn off if a stream refuses to play)'
-                      : 'Popup blocker is off — click to block ad tabs & redirects'
-                }
+                disabled
+                aria-pressed={true}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border cursor-default bg-emerald-500/15 border-emerald-400/35 text-emerald-200"
+                title="All external ad tabs, popups, and top-level redirects are permanently blocked"
               >
-                {blockPopups || desktopBridge ? (
-                  <Shield className="w-3.5 h-3.5" aria-hidden="true" />
-                ) : (
-                  <ShieldOff className="w-3.5 h-3.5" aria-hidden="true" />
-                )}
-                <span className="hidden sm:inline">
-                  {desktopBridge
-                    ? 'Native shield'
-                    : blockPopups
-                      ? 'Popups blocked'
-                      : 'Popups allowed'}
-                </span>
+                <Shield className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Ad tabs blocked</span>
               </button>
             )}
 
@@ -459,7 +434,7 @@ export function SportsPlayer({
               referrerPolicy="strict-origin-when-cross-origin"
               sandbox={
                 useSandbox
-                  ? 'allow-scripts allow-same-origin allow-presentation'
+                  ? 'allow-scripts allow-same-origin allow-forms allow-presentation'
                   : undefined
               }
               className="w-full h-full border-0 bg-[#0B0C10]"
@@ -496,7 +471,7 @@ export function SportsPlayer({
               ? 'Playing natively with HLS — tap the AirPlay icon on Safari to stream directly to Apple TV.'
               : activeSource
                 ? `Playing ${activeSource.name} via offside.st · ${
-                    blockPopups || desktopBridge ? 'Popups & ad tabs blocked' : 'Popup blocker off'
+                    'Popups & ad tabs blocked'
                   } · On iPhone use fullscreen AirPlay or Screen Mirroring`
                 : 'Powered by offside.st live sports API'}
           </span>

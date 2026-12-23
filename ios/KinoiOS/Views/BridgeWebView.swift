@@ -135,6 +135,17 @@ struct BridgeWebView: UIViewRepresentable {
         clearTvSession: function(network) {
           return send('clearTvSession', { network: String(network || '') });
         },
+        getTvVaultStatus: function() { return send('getTvVaultStatus'); },
+        saveTvCredential: function(payload) {
+          return send('saveTvCredential', {
+            network: String((payload && payload.network) || ''),
+            email: String((payload && payload.email) || ''),
+            password: String((payload && payload.password) || '')
+          });
+        },
+        deleteTvCredential: function(network) {
+          return send('deleteTvCredential', { network: String(network || '') });
+        },
         onTvState: function(callback) {
           if (typeof callback === 'function') listeners.push(callback);
           return function() {
@@ -228,6 +239,22 @@ struct BridgeWebView: UIViewRepresentable {
                     await state.clearSession(for: network)
                     resolveJS(id: reqId, result: ["ok": true])
 
+                case "getTvVaultStatus":
+                    let vaultStatus = await state.fetchVaultStatus()
+                    resolveJS(id: reqId, result: vaultStatus)
+
+                case "saveTvCredential":
+                    let network = payload["network"] as? String ?? ""
+                    let email = payload["email"] as? String ?? ""
+                    let password = payload["password"] as? String ?? ""
+                    let result = state.saveCredential(network: network, email: email, password: password)
+                    resolveJS(id: reqId, result: result)
+
+                case "deleteTvCredential":
+                    let network = payload["network"] as? String ?? ""
+                    state.deleteCredential(network: network)
+                    resolveJS(id: reqId, result: ["ok": true])
+
                 default:
                     resolveJS(id: reqId, result: ["ok": false, "error": "Unsupported action"])
                 }
@@ -236,14 +263,64 @@ struct BridgeWebView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
             Task { @MainActor in
+                state.mainIsLoading = true
                 state.mainLoadError = nil
             }
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            Task { @MainActor in
+                state.mainIsLoading = false
+            }
+            // Catch silent blank pages (e.g. auth redirect or empty body) so the screen never stays black.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self, weak webView] in
+                guard let self, let webView else { return }
+                webView.evaluateJavaScript("document.body ? document.body.innerText.trim().length : 0") { value, _ in
+                    let textLen = (value as? Int) ?? -1
+                    webView.evaluateJavaScript("document.getElementById('root') ? document.getElementById('root').children.length : 0") { rootVal, _ in
+                        let rootChildren = (rootVal as? Int) ?? 0
+                        if textLen == 0 && rootChildren == 0 {
+                            Task { @MainActor in
+                                if self.state.mainLoadError == nil {
+                                    self.state.mainLoadError = "The server loaded an empty page. Make sure your Kino URL is published and accessible."
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+            if navigationResponse.isForMainFrame,
+               let http = navigationResponse.response as? HTTPURLResponse,
+               http.statusCode >= 400 {
+                let code = http.statusCode
+                let host = http.url?.host ?? "server"
+                Task { @MainActor in
+                    state.mainIsLoading = false
+                    state.mainLoadError = "Server (\(host)) returned HTTP \(code). Publish your app or tap Server URL to enter a working link."
+                }
+                decisionHandler(.cancel)
+                return
+            }
+            decisionHandler(.allow)
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
             let nsError = error as NSError
             if nsError.code == NSURLErrorCancelled { return }
             Task { @MainActor in
+                state.mainIsLoading = false
+                state.mainLoadError = error.localizedDescription
+            }
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            let nsError = error as NSError
+            if nsError.code == NSURLErrorCancelled { return }
+            Task { @MainActor in
+                state.mainIsLoading = false
                 state.mainLoadError = error.localizedDescription
             }
         }

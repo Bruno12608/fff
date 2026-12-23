@@ -143,6 +143,11 @@ struct TvOverlayWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             Task { @MainActor in
                 state.overlayError = nil
+
+                if let currentURL = webView.url {
+                    scheduleAutoFillChecks(in: webView, url: currentURL)
+                }
+
                 guard !didRunAutoAction else { return }
                 let autoSelect = state.overlayAutoSelect
                 let autoPlay = state.overlayAutoPlay
@@ -156,12 +161,154 @@ struct TvOverlayWebView: UIViewRepresentable {
             }
         }
 
+        @MainActor
+        private func scheduleAutoFillChecks(in webView: WKWebView, url: URL) {
+            guard state.autoFillEnabled,
+                  let network = state.matchBroadcaster(for: url),
+                  state.isLoginOrAuthURL(url),
+                  KeychainVault.load(network: network) != nil else {
+                return
+            }
+            // Retry briefly in case SPA login fields mount after didFinish or advance from email -> password.
+            let delays: [Double] = [0.15, 0.9, 2.0, 3.5]
+            for delay in delays {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak webView] in
+                    guard let self, let webView, let activeURL = webView.url else { return }
+                    Task { @MainActor in
+                        self.tryAutoFill(in: webView, url: activeURL)
+                    }
+                }
+            }
+        }
+
+        @MainActor
+        private func tryAutoFill(in webView: WKWebView, url: URL) {
+            guard state.autoFillEnabled,
+                  let network = state.matchBroadcaster(for: url),
+                  state.isLoginOrAuthURL(url),
+                  let cred = KeychainVault.load(network: network) else {
+                return
+            }
+
+            let allowEmail = state.canAttemptAutoFill(network: network, step: "email")
+            let allowPassword = state.canAttemptAutoFill(network: network, step: "password")
+            guard allowEmail || allowPassword else { return }
+
+            guard let payloadData = try? JSONSerialization.data(withJSONObject: [
+                "email": cred.email,
+                "password": cred.password,
+            ]),
+            let payloadJSON = String(data: payloadData, encoding: .utf8) else {
+                return
+            }
+
+            let script = """
+            (function() {
+              var CREDS = \(payloadJSON);
+              var ALLOW_EMAIL = \(allowEmail ? "true" : "false");
+              var ALLOW_PW = \(allowPassword ? "true" : "false");
+
+              function isVis(el) {
+                if (!el || el.disabled || el.readOnly) return false;
+                var r = el.getBoundingClientRect();
+                var s = window.getComputedStyle(el);
+                return r.width > 40 && r.height > 16 && s.visibility !== 'hidden' && s.display !== 'none';
+              }
+
+              function setNativeVal(input, value) {
+                var proto = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');
+                if (proto && typeof proto.set === 'function') {
+                  proto.set.call(input, value);
+                } else {
+                  input.value = value;
+                }
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+                input.dispatchEvent(new Event('blur', { bubbles: true }));
+              }
+
+              function clickSubmit(formOrDoc) {
+                var root = formOrDoc || document;
+                var btn = root.querySelector('button[type="submit"], input[type="submit"]') ||
+                  Array.from(root.querySelectorAll('button')).find(function(b) {
+                    return /^(log ?in|sign ?in|inloggen|aanmelden|volgende|verder|continue|next|ga verder)$/i.test(
+                      (b.textContent || '').replace(/\\s+/g, ' ').trim()
+                    );
+                  });
+                if (btn && isVis(btn) && !btn.disabled) {
+                  btn.click();
+                  return true;
+                }
+                return false;
+              }
+
+              if (document.querySelector('iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="turnstile"]')) {
+                return 'captcha';
+              }
+
+              var pwInput = Array.from(document.querySelectorAll('input[type="password"]')).find(isVis);
+              var emailInput = Array.from(document.querySelectorAll(
+                'input[type="email"], input[name*="email" i], input[name*="user" i], input[autocomplete*="email" i], input[autocomplete*="username" i]'
+              )).find(isVis);
+
+              if (emailInput && pwInput && ALLOW_PW) {
+                if (!emailInput.value) setNativeVal(emailInput, CREDS.email);
+                setNativeVal(pwInput, CREDS.password);
+                setTimeout(function() { clickSubmit(pwInput.closest('form') || document); }, 280);
+                return 'both';
+              }
+              if (pwInput && ALLOW_PW) {
+                setNativeVal(pwInput, CREDS.password);
+                setTimeout(function() { clickSubmit(pwInput.closest('form') || document); }, 280);
+                return 'password';
+              }
+              if (emailInput && !pwInput && ALLOW_EMAIL) {
+                if (!emailInput.value) setNativeVal(emailInput, CREDS.email);
+                setTimeout(function() { clickSubmit(emailInput.closest('form') || document); }, 280);
+                return 'email';
+              }
+              return 'none';
+            })();
+            """
+
+            webView.evaluateJavaScript(script) { [weak self] result, _ in
+                guard let self, let outcome = result as? String else { return }
+                Task { @MainActor in
+                    if outcome == "email" {
+                        self.state.recordAutoFillAttempt(network: network, step: "email")
+                    } else if outcome == "password" {
+                        self.state.recordAutoFillAttempt(network: network, step: "password")
+                    } else if outcome == "both" {
+                        self.state.recordAutoFillAttempt(network: network, step: "email")
+                        self.state.recordAutoFillAttempt(network: network, step: "password")
+                    }
+                }
+            }
+        }
+
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
             let nsError = error as NSError
             if nsError.code == NSURLErrorCancelled { return }
             Task { @MainActor in
                 state.overlayError = error.localizedDescription
             }
+        }
+
+        private func isAllowedPopupHost(_ url: URL, relativeTo current: URL?) -> Bool {
+            guard let host = url.host?.lowercased() else { return false }
+            if let curHost = current?.host?.lowercased() {
+                let base = curHost.replacingOccurrences(of: "^www\\.", with: "", options: .regularExpression)
+                if host == curHost || host == base || host.hasSuffix(".\(base)") {
+                    return true
+                }
+            }
+            let trustedAuthDomains = [
+                "vrt.be", "vrtmax.be", "vtmgo.be", "dpgmedia.be", "dpgmedia.nl",
+                "myvtm.be", "play.tv", "goplay.be", "playmedia.be",
+                "accounts.google.com", "appleid.apple.com", "itsme.be", "itsme.services",
+                "npo.nl",
+            ]
+            return trustedAuthDomains.contains { host == $0 || host.hasSuffix(".\($0)") }
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -177,9 +324,11 @@ struct TvOverlayWebView: UIViewRepresentable {
                 return
             }
 
-            // Keep OAuth login popups & player target="_blank" redirects inside the same top-level view.
-            if navigationAction.targetFrame == nil && (scheme == "http" || scheme == "https") {
-                webView.load(URLRequest(url: url))
+            // Block ad popups/new tabs completely; only keep same-site or broadcaster OAuth redirects inside the view.
+            if navigationAction.targetFrame == nil {
+                if (scheme == "http" || scheme == "https") && isAllowedPopupHost(url, relativeTo: webView.url) {
+                    webView.load(URLRequest(url: url))
+                }
                 decisionHandler(.cancel)
                 return
             }
@@ -190,7 +339,8 @@ struct TvOverlayWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
             if let url = navigationAction.request.url,
                let scheme = url.scheme?.lowercased(),
-               scheme == "http" || scheme == "https" {
+               (scheme == "http" || scheme == "https"),
+               isAllowedPopupHost(url, relativeTo: webView.url) {
                 webView.load(URLRequest(url: url))
             }
             return nil

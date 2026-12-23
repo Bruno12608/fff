@@ -32,7 +32,7 @@ const BOOKMARKS: Bookmark[] = [
   },
   { id: 'tim', label: 'Sports', url: 'https://tim-streams.com/', kind: 'web' },
   { id: 'offside', label: 'Offside', url: 'https://offside.st/', kind: 'web' },
-  { id: 'vrt', label: 'VRT MAX', url: 'https://www.vrt.be/vrtmax/kijk/', kind: 'web' },
+  { id: 'vrt', label: 'VRT MAX', url: 'https://www.vrt.be/vrtmax/livestream/video/vrt1/', kind: 'web' },
   { id: 'vtm', label: 'VTM GO', url: 'https://www.vtmgo.be/vtmgo/live-kijken/vtm', kind: 'web' },
   { id: 'play', label: 'Play', url: 'https://www.play.tv/', kind: 'web' },
   { id: 'wiki', label: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Main_Page', kind: 'web' },

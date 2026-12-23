@@ -1,4 +1,4 @@
-import { ExternalLink, Globe, Maximize2, RotateCw, Shield, ShieldOff, Tv, X } from 'lucide-react';
+import { ExternalLink, Globe, Maximize2, RotateCw, Shield, Tv, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { getKinoDesktop } from '@/src/lib/desktop';
 
@@ -15,8 +15,7 @@ function detectNestedFrame(): boolean {
 export function SportsSiteFrame() {
   const desktopBridge = getKinoDesktop();
   const [reloadKey, setReloadKey] = useState(0);
-  const [blockPopups, setBlockPopups] = useState(false);
-  const useSandbox = Boolean(blockPopups && !desktopBridge);
+  const useSandbox = !desktopBridge;
   const [isNestedFrame] = useState<boolean>(() => detectNestedFrame());
   const [noticeDismissed, setNoticeDismissed] = useState(false);
 
@@ -56,36 +55,13 @@ export function SportsSiteFrame() {
           )}
           <button
             type="button"
-            onClick={() => setBlockPopups((v) => !v)}
-            disabled={Boolean(desktopBridge)}
-            aria-pressed={blockPopups || Boolean(desktopBridge)}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium border transition-colors whitespace-nowrap ${
-              desktopBridge ? 'cursor-default' : 'cursor-pointer hover:bg-white/[0.12]'
-            } ${
-              blockPopups || desktopBridge
-                ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
-                : 'bg-white/[0.06] border-white/[0.1] text-[#A1A8B6]'
-            }`}
-            title={
-              desktopBridge
-                ? 'Popups & redirects blocked natively by IkBetaalJustNiksNET Desktop'
-                : blockPopups
-                  ? 'Ad popups, new tabs & redirects are blocked (click to turn off if the site refuses to play)'
-                  : 'Popup blocker is off — click to block ad tabs & redirects'
-            }
+            disabled
+            aria-pressed={true}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium border whitespace-nowrap cursor-default bg-emerald-500/15 border-emerald-400/35 text-emerald-200"
+            title="All external ad tabs, popups, and top-level redirects are permanently blocked"
           >
-            {blockPopups || desktopBridge ? (
-              <Shield className="w-3.5 h-3.5" aria-hidden="true" />
-            ) : (
-              <ShieldOff className="w-3.5 h-3.5" aria-hidden="true" />
-            )}
-            <span className="hidden sm:inline">
-              {desktopBridge
-                ? 'Native shield'
-                : blockPopups
-                  ? 'Popups blocked'
-                  : 'Popups allowed'}
-            </span>
+            <Shield className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Ad tabs blocked</span>
           </button>
 
           <button
@@ -161,7 +137,7 @@ export function SportsSiteFrame() {
           referrerPolicy="strict-origin-when-cross-origin"
           sandbox={
             useSandbox
-              ? 'allow-scripts allow-same-origin allow-presentation'
+              ? 'allow-scripts allow-same-origin allow-forms allow-presentation'
               : undefined
           }
           className="w-full h-full border-0 bg-[#07080B]"
