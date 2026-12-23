@@ -476,11 +476,11 @@ export function MyListView({
             <div className="space-y-1">
               <p className="text-sm font-medium text-[#F5F6F8]">Ad-tab &amp; popup blocking</p>
               <p className="text-xs text-[#8A93A2] leading-relaxed">
-                Always on for movies, TV shows, live TV, and sports streams. Embedded players run in a strict sandbox without popup or redirect permissions so clicking Play cannot open external ad tabs.
+                Inside the Kino iOS &amp; Desktop apps, players load unsandboxed so anti-sandbox checks never block playback, while external ad popups are silently dropped in the background. In regular browsers, use the player&apos;s <strong className="text-[#D1D6E0]">No sandbox / Sandbox ON</strong> toggle or a content blocker like AdGuard / uBlock Origin.
               </p>
             </div>
             <span className="inline-flex items-center px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 text-[11px] font-semibold whitespace-nowrap shrink-0 mt-0.5">
-              Always on
+              Smart shield
             </span>
           </div>
 

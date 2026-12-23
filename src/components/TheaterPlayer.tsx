@@ -11,6 +11,7 @@ import {
   RotateCw,
   Server,
   Shield,
+  ShieldOff,
   SkipBack,
   SkipForward,
   Subtitles,
@@ -87,6 +88,8 @@ export function TheaterPlayer({
   const { item, season, episode, startTime } = playback;
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const desktopBridge = getKinoDesktop();
+  const [strictSandbox, setStrictSandbox] = useState(false);
+  const useSandbox = !desktopBridge && strictSandbox;
 
   // VidFast is strictly for movies & TV; anime always uses Anthra
   const supportsVidFast = item.kind === 'movie' || item.kind === 'tv';
@@ -485,16 +488,40 @@ export function TheaterPlayer({
               </button>
             )}
 
-            <button
-              type="button"
-              disabled
-              aria-pressed={true}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-default bg-emerald-500/15 border border-emerald-400/35 text-emerald-200"
-              title="All external ad tabs, popups, and top-level redirects are permanently blocked"
-            >
-              <Shield className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Ad tabs blocked</span>
-            </button>
+            {desktopBridge ? (
+              <span
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap shrink-0 bg-emerald-500/15 border border-emerald-400/35 text-emerald-200"
+                title="Player loads without sandbox so anti-sandbox checks never trigger; ad popups are silently blocked natively."
+              >
+                <Shield className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Native ad shield</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setStrictSandbox((v) => !v)}
+                aria-pressed={strictSandbox}
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer border ${
+                  strictSandbox
+                    ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
+                    : 'bg-white/[0.08] hover:bg-white/[0.16] border-white/[0.12] text-[#D1D6E0]'
+                }`}
+                title={
+                  strictSandbox
+                    ? 'Strict sandbox on — blocks ad tabs (turn off if player refuses to load)'
+                    : 'Sandbox off so movies & shows load cleanly (click to enable strict popup blocking)'
+                }
+              >
+                {strictSandbox ? (
+                  <Shield className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <ShieldOff className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+                <span className="hidden sm:inline">
+                  {strictSandbox ? 'Sandbox shield ON' : 'Playable (No sandbox)'}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -615,14 +642,18 @@ export function TheaterPlayer({
 
           <div className="relative w-full aspect-video rounded-2xl overflow-hidden bg-black border border-white/[0.08]">
             <iframe
-              key={`${activeProvider}-${embedUrl}-${reloadNonce}-shield`}
+              key={`${activeProvider}-${embedUrl}-${reloadNonce}-${useSandbox ? 'shield' : 'open'}`}
               ref={iframeRef}
               src={embedUrl}
               title={`IkBetaalJustNiksNET player — ${item.title}`}
               allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
               allowFullScreen
               referrerPolicy="strict-origin-when-cross-origin"
-              sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
+              sandbox={
+                useSandbox
+                  ? 'allow-scripts allow-same-origin allow-forms allow-presentation'
+                  : undefined
+              }
               onLoad={() => {
                 if (isVidFast) {
                   requestVidFastServers(iframeRef.current);
@@ -859,9 +890,13 @@ export function TheaterPlayer({
                     Autoplay
                   </label>
                   <div className="h-4 w-px bg-white/10" aria-hidden="true" />
-                  <span className="text-xs text-emerald-300 flex items-center gap-1.5 whitespace-nowrap">
-                    <Shield className="w-3.5 h-3.5" aria-hidden="true" />
-                    Ad tabs blocked
+                  <span className="text-xs text-[#D1D6E0] flex items-center gap-1.5 whitespace-nowrap">
+                    {desktopBridge || strictSandbox ? (
+                      <Shield className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
+                    ) : (
+                      <ShieldOff className="w-3.5 h-3.5 text-[#A1A8B6]" aria-hidden="true" />
+                    )}
+                    {desktopBridge ? 'Native ad shield' : strictSandbox ? 'Sandbox ON' : 'No sandbox'}
                   </span>
                   <div className="h-4 w-px bg-white/10" aria-hidden="true" />
                   <input

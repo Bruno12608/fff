@@ -40,6 +40,7 @@ final class TvBrowserState: ObservableObject {
     @Published var isMuted: Bool = false
     @Published var overlayAutoSelect: String?
     @Published var overlayAutoPlay: Bool = false
+    @Published var overlayNetwork: String?
     @Published var overlayError: String?
 
     @Published private(set) var desktopUserAgentHosts: Set<String>
@@ -96,6 +97,7 @@ final class TvBrowserState: ObservableObject {
         overlayTitle = url.host?.replacingOccurrences(of: "www.", with: "") ?? "Live TV"
         overlayAutoSelect = autoSelect
         overlayAutoPlay = autoPlay
+        overlayNetwork = matchBroadcaster(for: url)
         isTheaterMode = theater
         isOverlayOpen = true
         emitStateToJS()
@@ -111,6 +113,7 @@ final class TvBrowserState: ObservableObject {
         overlayProgress = 0
         overlayAutoSelect = nil
         overlayAutoPlay = false
+        overlayNetwork = nil
         overlayError = nil
         isTheaterMode = false
         emitStateToJS()
@@ -134,7 +137,7 @@ final class TvBrowserState: ObservableObject {
             "canGoBack": overlayCanGoBack,
             "canGoForward": overlayCanGoForward,
             "theaterMode": isTheaterMode,
-            "adBlockEnabled": false,
+            "adBlockEnabled": true,
             "muted": isMuted,
             "isFullscreen": isTheaterMode,
         ]
@@ -145,6 +148,10 @@ final class TvBrowserState: ObservableObject {
         "vrt": ["vrt.be", "vrtmax.be"],
         "vtm": ["vtmgo.be", "dpgmedia.be", "dpgmedia.nl", "myvtm.be"],
         "play": ["play.tv", "goplay.be", "playmedia.be"],
+    ]
+
+    private static let sharedAuthDomains: [String] = [
+        "dpgmedia.be", "dpgmedia.nl", "gigya.com", "auth0.com",
     ]
 
     private static let autoFillEnabledKey = "kino.ios.autoFillEnabled"
@@ -166,6 +173,10 @@ final class TvBrowserState: ObservableObject {
                 return network
             }
         }
+        if let active = overlayNetwork,
+           Self.sharedAuthDomains.contains(where: { host == $0 || host.hasSuffix(".\($0)") }) {
+            return active
+        }
         return nil
     }
 
@@ -173,14 +184,18 @@ final class TvBrowserState: ObservableObject {
         let host = url.host?.lowercased() ?? ""
         let path = url.path.lowercased()
         let query = url.query?.lowercased() ?? ""
-        if host.hasPrefix("login.") || host.hasPrefix("auth.") || host.hasPrefix("id.") || host.hasPrefix("connect.") {
+        if host.hasPrefix("login.") || host.hasPrefix("auth.") || host.hasPrefix("id.") || host.hasPrefix("connect.") || host.hasPrefix("accounts.") || host.hasPrefix("myprivacy.") {
             return true
         }
-        let tokens = ["login", "signin", "sign-in", "inloggen", "aanmelden", "authorize", "oauth", "account", "sso"]
+        let tokens = [
+            "login", "signin", "sign-in", "inloggen", "aanmelden",
+            "authorize", "oauth", "openid", "account", "profiel",
+            "mijn-", "sso", "idp", "cas", "gigya", "auth",
+        ]
         return tokens.contains { path.contains($0) || query.contains($0) }
     }
 
-    func canAttemptAutoFill(network: String, step: String, cooldown: TimeInterval = 60) -> Bool {
+    func canAttemptAutoFill(network: String, step: String, cooldown: TimeInterval = 8) -> Bool {
         guard let last = autoFillAttempts["\(network):\(step)"] else { return true }
         return Date().timeIntervalSince(last) > cooldown
     }

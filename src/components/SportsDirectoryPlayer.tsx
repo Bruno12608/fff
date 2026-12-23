@@ -8,6 +8,7 @@ import {
   Plus,
   RotateCw,
   Shield,
+  ShieldOff,
   Tv,
   Volume2,
   VolumeX,
@@ -62,7 +63,8 @@ export function SportsDirectoryPlayer({
   onClose,
 }: SportsDirectoryPlayerProps) {
   const desktopBridge = getKinoDesktop();
-  const useSandbox = !desktopBridge;
+  const [strictSandbox, setStrictSandbox] = useState(false);
+  const useSandbox = !desktopBridge && strictSandbox;
   const [sourceIndex, setSourceIndex] = useState(0);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [muted, setMuted] = useState(false);
@@ -317,18 +319,40 @@ export function SportsDirectoryPlayer({
               </button>
             )}
 
-            {!customStream && (
-              <button
-                type="button"
-                disabled
-                aria-pressed={true}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border cursor-default bg-emerald-500/15 border-emerald-400/35 text-emerald-200"
-                title="All external ad tabs, popups, and top-level redirects are permanently blocked"
+            {!customStream && (desktopBridge ? (
+              <span
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border bg-emerald-500/15 border-emerald-400/35 text-emerald-200"
+                title="Stream runs unsandboxed so anti-sandbox checks pass; ad popups are silently blocked natively."
               >
                 <Shield className="w-3.5 h-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Ad tabs blocked</span>
+                <span className="hidden sm:inline">Native ad shield</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setStrictSandbox((v) => !v)}
+                aria-pressed={strictSandbox}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+                  strictSandbox
+                    ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
+                    : 'bg-white/[0.08] hover:bg-white/[0.16] border-white/[0.12] text-[#D1D6E0]'
+                }`}
+                title={
+                  strictSandbox
+                    ? 'Strict sandbox on — blocks ad tabs (turn off if stream refuses to play)'
+                    : 'Sandbox off so sports streams load cleanly (click to enable strict popup blocking)'
+                }
+              >
+                {strictSandbox ? (
+                  <Shield className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <ShieldOff className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+                <span className="hidden sm:inline">
+                  {strictSandbox ? 'Sandbox shield ON' : 'Playable (No sandbox)'}
+                </span>
               </button>
-            )}
+            ))}
 
             {!customStream && (embedUrl || item?.pageUrl) && (
               <a

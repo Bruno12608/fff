@@ -75,7 +75,7 @@ export function ShelfRow({
 
         <div
           ref={scrollerRef}
-          className="flex gap-4 md:gap-5 overflow-x-auto no-scrollbar px-5 md:px-10 pb-2 snap-x snap-mandatory scroll-pl-5 md:scroll-pl-10"
+          className="flex gap-4 md:gap-5 overflow-x-auto kino-row-scroll px-5 md:px-10 pb-3 snap-x snap-mandatory scroll-pl-5 md:scroll-pl-10"
         >
           {items.map((item) => {
             const isLandscape = variant === 'landscape';
@@ -223,7 +223,7 @@ export function ContinueWatchingRow({
 
         <div
           ref={scrollerRef}
-          className="flex gap-4 md:gap-5 overflow-x-auto no-scrollbar px-5 md:px-10 pb-2 snap-x snap-mandatory scroll-pl-5 md:scroll-pl-10"
+          className="flex gap-4 md:gap-5 overflow-x-auto kino-row-scroll px-5 md:px-10 pb-3 snap-x snap-mandatory scroll-pl-5 md:scroll-pl-10"
         >
           {entries.map((entry) => {
             const ratio = entry.completed

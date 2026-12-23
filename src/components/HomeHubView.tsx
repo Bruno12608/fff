@@ -398,7 +398,7 @@ export function HomeHubView({
   const secondaryTv = recentTv.slice(1, 4);
 
   return (
-    <div className="kino-iphone-home max-w-[1440px] mx-auto px-5 md:px-10 pt-24 md:pt-28 pb-16 space-y-8">
+    <div className="kino-iphone-home max-w-[1440px] mx-auto px-5 md:px-10 pt-24 md:pt-28 pb-20 space-y-9">
       {/* Big animated AirPlay shortcut — shown exclusively on iPhone */}
       {iphone.isIphone && (
         <SectionReveal immediate>
@@ -409,51 +409,51 @@ export function HomeHubView({
         </SectionReveal>
       )}
 
-      {/* Compact TV-box summary header */}
+      {/* Sleek editorial header */}
       <SectionReveal immediate>
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/[0.08] pb-6">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 border-b border-white/[0.06] pb-6">
         <div className="space-y-1.5 min-w-0">
-          <h1 className="font-display text-3xl md:text-4xl font-semibold tracking-tight text-[#F5F6F8] text-balance">
+          <h1 className="font-display text-3xl md:text-[40px] font-semibold tracking-[-0.03em] text-[#F5F6F8] leading-none text-balance">
             Home
           </h1>
-          <p className="text-sm text-[#A1A8B6] tabular-nums">
+          <p className="text-[13px] text-[#8E96A6] tabular-nums">
             {summaryParts.length > 0
-              ? `Currently watching · ${summaryParts.join(' · ')}`
-              : 'Summary of your Movies & TV Shows, Sports, and Live TV'}
+              ? summaryParts.join(' · ')
+              : 'Movies & TV Shows · Sports · Live TV'}
           </p>
         </div>
 
-        <div className="flex items-center gap-4 shrink-0">
+        <div className="flex items-center gap-5 shrink-0">
           {latestOverall && (
             <ShineButton
               variant="light"
               onClick={latestOverall.action}
-              className="px-4.5 py-2.5 text-xs max-w-[260px]"
+              className="h-10 px-5 text-xs font-semibold max-w-[260px]"
             >
               <Play className="w-3.5 h-3.5 fill-current shrink-0" aria-hidden="true" />
               <span className="truncate">{latestOverall.label}</span>
             </ShineButton>
           )}
-          <div className="kino-panel rounded-xl px-4 py-2 text-right leading-tight">
-            <div className="font-mono text-lg font-medium text-[#F5F6F8] tabular-nums tracking-tight">
+          <div className="text-right leading-tight pl-4 border-l border-white/[0.08]">
+            <div className="font-mono text-base font-medium text-[#F5F6F8] tabular-nums tracking-tight">
               {timeString}
             </div>
-            <div className="text-[11px] text-[#8A93A2]">{dateString}</div>
+            <div className="text-[11px] text-[#7D8596] mt-0.5">{dateString}</div>
           </div>
         </div>
       </header>
       </SectionReveal>
 
-      {/* 3-pillar TV box summary grid: Movies & TV Shows across top, Sports + TV below */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+      {/* 3-pillar summary grid: Movies & TV Shows across top, Sports + TV below */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-7 items-stretch">
         {/* 1. MOVIES & TV SHOWS (Combined) */}
         <SectionReveal immediate delay={0.05} className="lg:col-span-2">
         <SpotlightCard
           aria-labelledby="hub-media-title"
-          spotlightColor="rgba(129, 140, 248, 0.13)"
-          borderGlowColor="rgba(165, 180, 252, 0.45)"
+          spotlightColor="rgba(255, 255, 255, 0.055)"
+          borderGlowColor="rgba(255, 255, 255, 0.2)"
           spotlightSize={560}
-          className="kino-panel p-5 md:p-6 flex flex-col gap-5"
+          className="kino-panel rounded-2xl p-5 md:p-6 flex flex-col gap-5"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-4">
             <div className="flex items-baseline gap-2.5 min-w-0">
@@ -548,10 +548,10 @@ export function HomeHubView({
                     </BlurVignette>
                     <div
                       aria-hidden="true"
-                      className="absolute inset-0 bg-gradient-to-t from-[#050608]/95 via-[#050608]/38 to-[#050608]/40"
+                      className="absolute inset-0 bg-gradient-to-t from-[#050608]/92 via-[#050608]/22 to-transparent"
                     />
                     <div className="absolute inset-x-4 top-4 flex items-center justify-between gap-2 text-xs z-10">
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0 drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]">
                         <span className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-md border border-white/[0.14] text-white font-medium shrink-0">
                           <span
                             className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white overflow-hidden shrink-0"
@@ -872,9 +872,9 @@ export function HomeHubView({
         <SectionReveal immediate delay={0.11} className="flex flex-col">
         <SpotlightCard
           aria-labelledby="hub-sports-title"
-          spotlightColor="rgba(239, 68, 68, 0.11)"
-          borderGlowColor="rgba(248, 113, 113, 0.42)"
-          className="kino-panel p-5 md:p-6 flex flex-col gap-5 flex-1"
+          spotlightColor="rgba(255, 255, 255, 0.055)"
+          borderGlowColor="rgba(255, 255, 255, 0.2)"
+          className="kino-panel rounded-2xl p-5 md:p-6 flex flex-col gap-5 flex-1"
         >
           <div className="flex items-baseline justify-between gap-4">
             <div className="flex items-baseline gap-2.5 min-w-0">
@@ -1111,9 +1111,9 @@ export function HomeHubView({
         <SectionReveal immediate delay={0.16} className="flex flex-col">
         <SpotlightCard
           aria-labelledby="hub-tv-title"
-          spotlightColor="rgba(56, 189, 248, 0.12)"
-          borderGlowColor="rgba(125, 211, 252, 0.42)"
-          className="kino-panel p-5 md:p-6 flex flex-col gap-5 flex-1"
+          spotlightColor="rgba(255, 255, 255, 0.055)"
+          borderGlowColor="rgba(255, 255, 255, 0.2)"
+          className="kino-panel rounded-2xl p-5 md:p-6 flex flex-col gap-5 flex-1"
         >
           <div className="flex items-baseline justify-between gap-4">
             <div className="flex items-baseline gap-2.5 min-w-0">

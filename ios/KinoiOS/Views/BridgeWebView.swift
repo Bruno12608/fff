@@ -25,7 +25,13 @@ struct BridgeWebView: UIViewRepresentable {
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         )
+        let popupAutoCloseScript = WKUserScript(
+            source: Self.popupAutoCloseJavaScript,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: false
+        )
         controller.addUserScript(bridgeScript)
+        controller.addUserScript(popupAutoCloseScript)
         controller.add(WeakScriptMessageHandler(context.coordinator), name: "kinoBridge")
         config.userContentController = controller
 
@@ -70,6 +76,43 @@ struct BridgeWebView: UIViewRepresentable {
             webView.load(URLRequest(url: url))
         }
     }
+
+    /// Intercepts window.open() popups inside third-party movie/sports iframes and
+    /// immediately returns a harmless closed window handle so no background tabs open
+    /// or consume memory, while leaving OAuth & broadcaster logins untouched.
+    private static let popupAutoCloseJavaScript = """
+    (function() {
+      if (window === window.top) return;
+      var host = (location.hostname || '').toLowerCase();
+      var safeHosts = [
+        'accounts.google.com', 'appleid.apple.com', 'itsme.be', 'itsme.services',
+        'vrt.be', 'vrtmax.be', 'vtmgo.be', 'dpgmedia.be', 'dpgmedia.nl',
+        'myvtm.be', 'play.tv', 'goplay.be', 'playmedia.be', 'npo.nl'
+      ];
+      for (var i = 0; i < safeHosts.length; i++) {
+        var h = safeHosts[i];
+        if (host === h || host.endsWith('.' + h)) return;
+      }
+      var noop = function() {};
+      var dummy = {
+        closed: true,
+        close: noop,
+        focus: noop,
+        blur: noop,
+        postMessage: noop,
+        location: { href: 'about:blank', replace: noop, assign: noop }
+      };
+      try {
+        Object.defineProperty(window, 'open', {
+          configurable: true,
+          writable: false,
+          value: function() { return dummy; }
+        });
+      } catch (e) {
+        try { window.open = function() { return dummy; }; } catch (_) {}
+      }
+    })();
+    """
 
     private static let bridgeJavaScript = """
     (function() {
@@ -310,6 +353,7 @@ struct BridgeWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
             let nsError = error as NSError
             if nsError.code == NSURLErrorCancelled { return }
+            if nsError.domain == "WebKitErrorDomain" && nsError.code == 102 { return }
             Task { @MainActor in
                 state.mainIsLoading = false
                 state.mainLoadError = error.localizedDescription
@@ -319,10 +363,25 @@ struct BridgeWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
             let nsError = error as NSError
             if nsError.code == NSURLErrorCancelled { return }
+            if nsError.domain == "WebKitErrorDomain" && nsError.code == 102 { return }
             Task { @MainActor in
                 state.mainIsLoading = false
                 state.mainLoadError = error.localizedDescription
             }
+        }
+
+        private func isAllowedOverlayHost(_ url: URL) -> Bool {
+            guard let host = url.host?.lowercased() else { return false }
+            if let appHost = state.resolvedServerURL?.host?.lowercased() {
+                if host == appHost { return true }
+            }
+            let trustedHosts = [
+                "vrt.be", "vrtmax.be", "vtmgo.be", "dpgmedia.be", "dpgmedia.nl",
+                "myvtm.be", "play.tv", "goplay.be", "playmedia.be",
+                "accounts.google.com", "appleid.apple.com", "itsme.be", "itsme.services",
+                "npo.nl",
+            ]
+            return trustedHosts.contains { host == $0 || host.hasSuffix(".\($0)") }
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -332,10 +391,13 @@ struct BridgeWebView: UIViewRepresentable {
                 return
             }
 
-            // Route external target="_blank" links (e.g. "Open in Browser") into our in-app top-level viewer.
-            if navigationAction.targetFrame == nil && (scheme == "http" || scheme == "https") {
-                Task { @MainActor in
-                    state.openOverlay(urlString: url.absoluteString, theater: false)
+            // Silently drop external ad popups/new tabs from movie & sports iframes.
+            // Only trusted broadcaster or auth hosts are allowed to open in the top-level viewer.
+            if navigationAction.targetFrame == nil {
+                if (scheme == "http" || scheme == "https") && isAllowedOverlayHost(url) {
+                    Task { @MainActor in
+                        state.openOverlay(urlString: url.absoluteString, theater: false)
+                    }
                 }
                 decisionHandler(.cancel)
                 return
@@ -347,11 +409,13 @@ struct BridgeWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
             if let url = navigationAction.request.url,
                let scheme = url.scheme?.lowercased(),
-               scheme == "http" || scheme == "https" {
+               (scheme == "http" || scheme == "https"),
+               isAllowedOverlayHost(url) {
                 Task { @MainActor in
                     state.openOverlay(urlString: url.absoluteString, theater: false)
                 }
             }
+            // Returning nil silently discards all other ad tabs without stealing focus.
             return nil
         }
     }

@@ -1411,7 +1411,6 @@ const EPG_CHANNEL_SPECS: EpgChannelSpec[] = [
     monogram: '1',
     tone: ['#15252D', '#070C0F'],
     liveUrl: 'https://www.vrt.be/vrtmax/livestream/video/vrt1/',
-    autoSelect: 'VRT 1',
   },
   {
     id: 'VRT.Canvas.HD.be',
@@ -1421,7 +1420,6 @@ const EPG_CHANNEL_SPECS: EpgChannelSpec[] = [
     monogram: 'C',
     tone: ['#1E222E', '#090A0F'],
     liveUrl: 'https://www.vrt.be/vrtmax/livestream/video/vrt-canvas/',
-    autoSelect: 'VRT CANVAS',
   },
   {
     id: 'Ketnet.be',
@@ -1431,7 +1429,6 @@ const EPG_CHANNEL_SPECS: EpgChannelSpec[] = [
     monogram: 'K',
     tone: ['#262314', '#0B0A06'],
     liveUrl: 'https://www.vrt.be/vrtmax/livestream/video/ketnet/',
-    autoSelect: 'Ketnet',
   },
   {
     id: 'VTM.be',

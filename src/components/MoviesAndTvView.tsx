@@ -791,11 +791,11 @@ export function MoviesAndTvView({
 
   return (
     <div className="min-h-screen bg-[#040508] pb-20">
-      {/* Liquid-glass Section Switcher Bar directly below TopBar */}
-      <div className="pt-16 bg-[linear-gradient(180deg,rgba(9,12,20,0.92)_0%,rgba(5,7,12,0.88)_100%)] backdrop-blur-xl border-b border-white/[0.08]">
-        <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-3.5 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-4 md:gap-6 min-w-0">
-            <h1 className="font-display text-xl md:text-2xl font-bold tracking-tight text-[#F5F6F8] whitespace-nowrap shrink-0">
+      {/* Sleek unified section toolbar directly below TopBar */}
+      <div className="pt-16 bg-[#05070B]/85 backdrop-blur-xl border-b border-white/[0.06]">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-3 flex items-center justify-between gap-4 overflow-x-auto kino-row-scroll">
+          <div className="flex items-center gap-3.5 md:gap-5 shrink-0">
+            <h1 className="font-display text-lg md:text-xl font-semibold tracking-tight text-[#F5F6F8] whitespace-nowrap shrink-0">
               {headingLabel}
             </h1>
 
@@ -815,7 +815,7 @@ export function MoviesAndTvView({
               ]}
             />
 
-            {/* Compact Genres dropdown */}
+            {/* Sleek frosted genre selector */}
             <div className="relative shrink-0">
               <label htmlFor="movies-tv-genre-select" className="sr-only">
                 Filter by genre
@@ -833,7 +833,7 @@ export function MoviesAndTvView({
                     setSortMode('popular');
                   }
                 }}
-                className="kino-input appearance-none rounded-xl pl-3.5 pr-9 py-2 text-xs font-medium text-[#F5F6F8] cursor-pointer"
+                className="h-9 appearance-none rounded-full bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] pl-4 pr-9 text-xs font-medium text-[#F5F6F8] transition-colors cursor-pointer"
               >
                 {BROWSE_GENRES.map((genre) => (
                   <option key={genre} value={genre} className="bg-[#0E1016] text-[#F5F6F8]">
@@ -843,30 +843,30 @@ export function MoviesAndTvView({
               </select>
               <ChevronDown
                 aria-hidden="true"
-                className="w-3.5 h-3.5 text-[#A4ACBC] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"
+                className="w-3.5 h-3.5 text-[#A4ACBC] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
               />
             </div>
           </div>
 
-          {/* Right-side Smart Tools */}
+          {/* Right-side sleek toolbar actions */}
           <div className="flex items-center gap-2 shrink-0">
-            <ShineButton
-              variant="accent"
+            <button
+              type="button"
               onClick={handleOpenQuickPick}
-              className="px-4 py-2 text-xs"
+              className="kino-btn-primary h-9 inline-flex items-center gap-1.5 px-4 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Let Me Choose for You</span>
-            </ShineButton>
+              <span>Surprise Me</span>
+            </button>
 
             {onOpenMatchTonight && (
               <button
                 type="button"
                 onClick={onOpenMatchTonight}
-                className="kino-btn-glass inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
+                className="kino-btn-glass h-9 inline-flex items-center gap-1.5 px-3.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Users className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Match Tonight</span>
+                <span>Match</span>
               </button>
             )}
 
@@ -876,9 +876,9 @@ export function MoviesAndTvView({
                 onClick={onOpenTasteStats}
                 aria-label={`Taste stats for ${activeProfile.name}`}
                 title={`${activeProfile.name}'s Taste Stats`}
-                className="kino-btn-glass w-8 h-8 rounded-full flex items-center justify-center shrink-0 cursor-pointer"
+                className="kino-btn-glass w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer"
               >
-                <BarChart3 className="w-4 h-4" aria-hidden="true" />
+                <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             )}
 
@@ -888,14 +888,14 @@ export function MoviesAndTvView({
                 onClick={onOpenProfilePicker}
                 title={`Switch profile (${activeProfile.name})`}
                 aria-label={`Active profile ${activeProfile.name}. Switch profile`}
-                className="kino-btn-glass inline-flex items-center gap-2 pl-1 pr-3 py-1 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
+                className="kino-btn-glass h-9 inline-flex items-center gap-2 pl-1.5 pr-3.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <ProfileAvatar
                   profile={activeProfile}
                   className="w-6 h-6 rounded-full"
                   textClassName="text-[10px]"
                 />
-                <span className="max-w-[96px] truncate">{activeProfile.name}</span>
+                <span className="max-w-[90px] truncate">{activeProfile.name}</span>
               </button>
             )}
           </div>
@@ -907,7 +907,7 @@ export function MoviesAndTvView({
           {/* Featured Netflix-style Hero Spotlight for Active Tab */}
           {currentHero && (
             <section
-              className="relative w-full min-h-[52vh] lg:min-h-[62vh] max-h-[620px] flex items-end overflow-hidden bg-[#040508]"
+              className="relative w-full min-h-[56vh] lg:min-h-[68vh] max-h-[680px] flex items-end overflow-hidden bg-[#040508]"
               onMouseEnter={() => setHeroPaused(true)}
               onMouseLeave={() => setHeroPaused(false)}
               aria-label={`Featured ${headingLabel}`}
@@ -938,53 +938,49 @@ export function MoviesAndTvView({
                         alt={active ? item.title : ''}
                         loading={i === 0 ? 'eager' : 'lazy'}
                         referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover object-center"
+                        className="w-full h-full object-cover object-top"
                       />
                     )}
                   </div>
                 );
               })}
 
-              <BlurVignetteOverlay className="opacity-65" />
-
+              {/* Gentle bottom & left scrim so the artwork shines cleanly */}
               <div
                 aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-t from-[#040508] via-[#040508]/50 to-[#040508]/20"
+                className="absolute inset-0 bg-gradient-to-t from-[#040508] via-[#040508]/25 to-transparent"
               />
               <div
                 aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-r from-[#040508]/94 via-[#040508]/54 to-transparent"
+                className="absolute inset-0 bg-gradient-to-r from-[#040508]/80 via-[#040508]/18 to-transparent"
               />
 
-              <div className="relative z-20 w-full max-w-[1440px] mx-auto px-5 md:px-10 pt-16 pb-10 md:pb-12 flex flex-col md:flex-row md:items-end justify-between gap-8">
-                <div className="max-w-2xl space-y-4">
-                  <div className="space-y-1">
-                    {heroReason && (
-                      <p className="text-xs font-medium text-[#C5CBD6]">{heroReason}</p>
-                    )}
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs md:text-sm text-[#A1A8B6] font-mono tabular-nums">
-                      {heroMetaParts.map((part, idx) => (
-                        <span key={`${part}-${idx}`} className="flex items-center gap-2">
-                          {idx > 0 && (
-                            <span aria-hidden="true" className="text-white/30">
-                              ·
-                            </span>
-                          )}
-                          <span>{part}</span>
-                        </span>
-                      ))}
-                    </div>
+              <div className="relative z-20 w-full max-w-[1440px] mx-auto px-5 md:px-10 pt-24 pb-8 md:pb-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
+                <div className="max-w-lg space-y-2.5 drop-shadow-[0_2px_18px_rgba(0,0,0,0.65)]">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/75 font-mono tabular-nums">
+                    {heroMetaParts.map((part, idx) => (
+                      <span key={`${part}-${idx}`} className="flex items-center gap-2">
+                        {idx > 0 && (
+                          <span aria-hidden="true" className="text-white/35">
+                            ·
+                          </span>
+                        )}
+                        <span>{part}</span>
+                      </span>
+                    ))}
                   </div>
 
-                  <h2 className="font-display text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[#F5F6F8] leading-[1.06] text-balance">
+                  <h2 className="font-display text-2xl sm:text-4xl lg:text-[44px] font-bold tracking-[-0.03em] text-[#F5F6F8] leading-[1.06] text-balance">
                     {currentHero.title}
                   </h2>
 
-                  <p className="text-sm md:text-base text-[#D1D6E0]/90 leading-relaxed max-w-xl line-clamp-3">
-                    {currentHero.synopsis}
-                  </p>
+                  {currentHero.synopsis && (
+                    <p className="text-xs sm:text-sm text-white/75 leading-relaxed max-w-md line-clamp-1">
+                      {currentHero.synopsis}
+                    </p>
+                  )}
 
-                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <div className="flex items-center gap-2 pt-2">
                     <ShineButton
                       variant="light"
                       onClick={() => {
@@ -999,7 +995,7 @@ export function MoviesAndTvView({
                           onPlay(currentHero, 1, 1, 0);
                         }
                       }}
-                      className="py-2.5"
+                      className="h-10 px-5 text-sm font-semibold"
                     >
                       <Play className="w-4 h-4 fill-current" aria-hidden="true" />
                       <span>
@@ -1013,14 +1009,14 @@ export function MoviesAndTvView({
                                     heroProgress.episode,
                                   )
                             }`
-                          : 'Watch Now'}
+                          : 'Play'}
                       </span>
                     </ShineButton>
 
                     <button
                       type="button"
                       onClick={() => onWatchTrailer(currentHero)}
-                      className="kino-btn-glass inline-flex items-center gap-2 px-4.5 py-2.5 text-sm font-medium rounded-full whitespace-nowrap shrink-0 cursor-pointer"
+                      className="kino-btn-glass h-10 inline-flex items-center gap-2 px-4 text-sm font-medium rounded-full whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Film className="w-4 h-4" aria-hidden="true" />
                       <span>Trailer</span>
@@ -1029,24 +1025,25 @@ export function MoviesAndTvView({
                     <button
                       type="button"
                       onClick={() => onSelect(currentHero)}
-                      className="kino-btn-glass inline-flex items-center gap-2 px-4.5 py-2.5 text-sm font-medium rounded-full whitespace-nowrap shrink-0 cursor-pointer"
+                      aria-label="Details"
+                      title="Details"
+                      className="kino-btn-glass w-10 h-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer"
                     >
                       <Info className="w-4 h-4" aria-hidden="true" />
-                      <span>Details</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => onToggleWatchlist(currentHero)}
-                      className="kino-btn-glass inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium rounded-full whitespace-nowrap shrink-0 cursor-pointer"
                       aria-label={heroSaved ? 'Remove from My List' : 'Add to My List'}
+                      title={heroSaved ? 'In My List' : 'Add to My List'}
+                      className="kino-btn-glass w-10 h-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer"
                     >
                       {heroSaved ? (
                         <Check className="w-4 h-4" aria-hidden="true" />
                       ) : (
                         <Plus className="w-4 h-4" aria-hidden="true" />
                       )}
-                      <span>{heroSaved ? 'In My List' : 'My List'}</span>
                     </button>
                   </div>
                 </div>
@@ -1204,7 +1201,7 @@ export function MoviesAndTvView({
                   Jump straight into a curated filter
                 </p>
               </div>
-              <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1">
+              <div className="flex items-center gap-2.5 overflow-x-auto kino-row-scroll pb-2">
                 {MOOD_FILTERS.map((mood) => (
                   <button
                     key={mood.id}
@@ -1362,7 +1359,7 @@ export function MoviesAndTvView({
           </div>
 
           {/* Mood quick filter strip inside grid */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" role="group" aria-label="Mood filters">
+          <div className="flex items-center gap-2 overflow-x-auto kino-row-scroll pb-2" role="group" aria-label="Mood filters">
             <span className="text-[11px] font-mono uppercase tracking-wider text-[#707887] shrink-0 mr-1">
               Mood
             </span>

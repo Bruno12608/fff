@@ -3,6 +3,7 @@
   "appId": "1:453841323090:web:929ff16a50fc5ffe4c4b8b",
   "apiKey": "AIzaSyDfiSotsC7TnkKZhyPJ_nqxJbOjXd-CYE4",
   "authDomain": "gen-lang-client-0860834481.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-kino-1616dfad-4c37-479e-9c23-b9d04ffe401c",
   "storageBucket": "gen-lang-client-0860834481.firebasestorage.app",
   "messagingSenderId": "453841323090",
   "measurementId": "",

@@ -72,7 +72,7 @@ export function TopTenRow({
       <div className="max-w-[1440px] mx-auto px-5 md:px-10">
         <div
           ref={scrollerRef}
-          className="flex gap-3 md:gap-5 overflow-x-auto no-scrollbar pb-3 pt-1 snap-x snap-mandatory"
+          className="flex gap-3 md:gap-5 overflow-x-auto kino-row-scroll pb-3.5 pt-1 snap-x snap-mandatory"
         >
           {entries.slice(0, 10).map(({ rank, item: rawItem }) => {
             const item: MediaItem = {

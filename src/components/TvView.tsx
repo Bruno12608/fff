@@ -13,6 +13,7 @@ import {
   Plus,
   RotateCw,
   Shield,
+  ShieldOff,
   Star,
   Trash2,
   Tv,
@@ -88,6 +89,7 @@ export function TvView({
     logoPlate?: 'dark' | 'light';
   } | null>(null);
   const [tvIframeReloadNonce, setTvIframeReloadNonce] = useState(0);
+  const [tvBlockPopups, setTvBlockPopups] = useState(false);
 
   const [customStreams, setCustomStreams] = useState<CustomStream[]>(() => {
     try {
@@ -1485,13 +1487,40 @@ export function TvView({
               <div className="flex items-center gap-2 shrink-0">
                 {activeChannel.mode === 'iframe' && (
                   <>
-                    <span
-                      title="Ad popups, new tabs & redirects are permanently blocked"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border whitespace-nowrap shrink-0 bg-emerald-500/15 border-emerald-400/35 text-emerald-200"
-                    >
-                      <Shield className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span className="hidden sm:inline">Ad tabs blocked</span>
-                    </span>
+                    {desktopBridge ? (
+                      <span
+                        title="Native ad-tab shield active — zero sandbox needed"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border whitespace-nowrap shrink-0 bg-emerald-500/15 border-emerald-400/35 text-emerald-200"
+                      >
+                        <Shield className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span className="hidden sm:inline">Native ad shield</span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setTvBlockPopups((v) => !v)}
+                        aria-pressed={tvBlockPopups}
+                        title={
+                          tvBlockPopups
+                            ? 'Strict sandbox on — turn off if login cookies or player fail'
+                            : 'Sandbox off so Play login & playback work cleanly'
+                        }
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                          tvBlockPopups
+                            ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
+                            : 'bg-white/[0.08] hover:bg-white/[0.16] border-white/[0.12] text-[#D1D6E0]'
+                        }`}
+                      >
+                        {tvBlockPopups ? (
+                          <Shield className="w-3.5 h-3.5" aria-hidden="true" />
+                        ) : (
+                          <ShieldOff className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        <span className="hidden sm:inline">
+                          {tvBlockPopups ? 'Sandbox ON' : 'No sandbox'}
+                        </span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setTvIframeReloadNonce((n) => n + 1)}
@@ -1546,13 +1575,17 @@ export function TvView({
               {activeChannel.mode === 'iframe' ? (
                 <div className="w-full h-full min-h-[60vh] max-w-[1600px] rounded-2xl overflow-hidden bg-[#0B0C10] border border-white/[0.08]">
                   <iframe
-                    key={`${activeChannel.url}-${tvIframeReloadNonce}-shield`}
+                    key={`${activeChannel.url}-${tvIframeReloadNonce}-${!desktopBridge && tvBlockPopups ? 'shield' : 'open'}`}
                     src={activeChannel.url}
                     title={activeChannel.name}
                     allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
                     allowFullScreen
                     referrerPolicy="strict-origin-when-cross-origin"
-                    sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
+                    sandbox={
+                      !desktopBridge && tvBlockPopups
+                        ? 'allow-scripts allow-same-origin allow-forms allow-presentation'
+                        : undefined
+                    }
                     className="w-full h-full border-0 bg-[#0B0C10]"
                   />
                 </div>
